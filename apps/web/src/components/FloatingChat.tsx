@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { MessageSquare, Send, X } from 'lucide-react';
 import type { ChatMessage, EmojiBurst, RoomUser } from '@cinema-sync/shared';
+import { NetflixAvatar } from './NetflixAvatar';
 
 export const QUICK_EMOJIS = ['❤️', '😂', '🔥', '😮', '👏', '🍿'];
 
@@ -105,13 +106,16 @@ export function FloatingChat({
             </div>
           ) : (
             messages.map((m) => (
-              <div key={m.id} className="flex flex-col gap-0.5 animate-fadeIn">
-                <div className="flex items-baseline justify-between px-1">
-                  <span className="text-[11px] font-semibold text-[#E50914]">{m.userName}</span>
-                  <span className="text-[9px] text-neutral-500">{formatMessageTime(m.timestamp)}</span>
-                </div>
-                <div className="rounded-2xl bg-white/[0.07] border border-white/10 px-3.5 py-2 text-xs text-neutral-200 leading-relaxed shadow-sm">
-                  {m.text}
+              <div key={m.id} className="flex items-start gap-2 animate-fadeIn">
+                <NetflixAvatar name={m.userName} isOnline={true} size="xs" showSleepAnimation={false} className="mt-0.5" />
+                <div className="flex-1 flex flex-col gap-0.5 min-w-0">
+                  <div className="flex items-baseline justify-between px-0.5">
+                    <span className="text-[11px] font-semibold text-white/95 truncate">{m.userName}</span>
+                    <span className="text-[9px] text-neutral-500 shrink-0">{formatMessageTime(m.timestamp)}</span>
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.08] border border-white/10 px-3.5 py-2 text-xs text-neutral-200 leading-relaxed shadow-sm break-words">
+                    {m.text}
+                  </div>
                 </div>
               </div>
             ))

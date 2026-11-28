@@ -104,3 +104,53 @@ input[type='range'].cinema-scrub:hover::-webkit-slider-thumb {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Netflix Avatar Mood & Sleeping Animations */
+@keyframes snoozeFloat1 {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  25% { opacity: 0.9; }
+  75% { opacity: 0.8; transform: translate(4px, -12px) scale(0.9); }
+  100% { opacity: 0; transform: translate(8px, -22px) scale(1.1); }
+}
+
+@keyframes snoozeFloat2 {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  25% { opacity: 0.9; }
+  75% { opacity: 0.8; transform: translate(6px, -16px) scale(1); }
+  100% { opacity: 0; transform: translate(12px, -28px) scale(1.2); }
+}
+
+@keyframes snoozeFloat3 {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.7); }
+  25% { opacity: 0.95; }
+  75% { opacity: 0.85; transform: translate(8px, -20px) scale(1.1); }
+  100% { opacity: 0; transform: translate(16px, -36px) scale(1.4); }
+}
+
+@keyframes sleepBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.95); }
+}
+
+@keyframes avatarAlive {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+.animate-sleep-breathe {
+  animation: sleepBreathe 3.2s ease-in-out infinite;
+}
+
+.animate-avatar-alive {
+  animation: avatarAlive 2.8s ease-in-out infinite;
+}
+
+.animate-snooze-1 {
+  animation: snoozeFloat1 2.4s ease-out infinite;
+}
+.animate-snooze-2 {
+  animation: snoozeFloat2 2.4s ease-out infinite 0.8s;
+}
+.animate-snooze-3 {
+  animation: snoozeFloat3 2.4s ease-out infinite 1.6s;
+}

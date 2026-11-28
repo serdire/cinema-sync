@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Film, Link2, LogOut, Play, Plus, Trash2 } from 'lucide-react';
 import type { MediaItem, RoomState } from '@cinema-sync/shared';
+import { NetflixAvatar } from './NetflixAvatar';
 
 interface LobbyProps {
   room: RoomState;
@@ -82,27 +83,33 @@ export function Lobby({
 
         {/* Right: Partner Online Status + Avatar (with Exit inside) */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 relative">
-          {/* Partner online status indicator */}
-          <div className="flex items-center gap-1.5 sm:gap-2 bg-black/70 backdrop-blur-md px-2.5 sm:px-3.5 py-1.5 rounded-full border border-white/10 text-[11px] sm:text-xs shadow-lg whitespace-nowrap">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                isPartnerOnline ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-600'
-              }`}
+          {/* Partner online status indicator with Netflix Avatar & Sleep Animation */}
+          <div className="flex items-center gap-2 bg-black/70 backdrop-blur-md px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full border border-white/10 text-[11px] sm:text-xs shadow-lg whitespace-nowrap">
+            <NetflixAvatar
+              name={partnerName}
+              isOnline={isPartnerOnline}
+              size="xs"
+              showSleepAnimation={true}
             />
             <span className={isPartnerOnline ? 'text-neutral-200 font-medium' : 'text-neutral-400'}>
-              {partnerName} is {isPartnerOnline ? 'online' : 'offline'}
+              {partnerName} is {isPartnerOnline ? 'online 🍿' : 'sleeping... 🌙'}
             </span>
           </div>
 
-          {/* Avatar Profile Button (C for Chai, B for Brad) */}
+          {/* Avatar Profile Button (Click for Profile & Exit) */}
           <button
             type="button"
             onClick={() => setShowProfileMenu((v) => !v)}
-            className="w-8 h-8 rounded-full bg-[#E50914] hover:bg-[#f40612] text-white flex items-center justify-center text-sm font-bold shadow-lg shadow-[#E50914]/25 transition hover:scale-105 active:scale-95 ring-2 ring-white/10"
+            className="transition hover:scale-105 active:scale-95 shrink-0"
             title={`${currentUser} (Click for profile & exit)`}
             aria-label="Profile and exit"
           >
-            {currentUser.slice(0, 1).toUpperCase()}
+            <NetflixAvatar
+              name={currentUser}
+              isOnline={true}
+              size="sm"
+              showStatusIndicator={true}
+            />
           </button>
 
           {/* Profile Dropdown Menu with Exit Option */}
@@ -116,13 +123,16 @@ export function Lobby({
 
               <div className="absolute right-0 top-11 bg-[#1a1a1a]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-3 shadow-2xl w-48 z-50 flex flex-col gap-2.5 animate-fadeIn">
                 <div className="flex items-center gap-2.5 pb-2 border-b border-white/10">
-                  <div className="w-8 h-8 rounded-full bg-[#E50914] text-white flex items-center justify-center font-bold text-sm shrink-0">
-                    {currentUser.slice(0, 1).toUpperCase()}
-                  </div>
+                  <NetflixAvatar
+                    name={currentUser}
+                    isOnline={true}
+                    size="md"
+                    showStatusIndicator={true}
+                  />
                   <div className="flex flex-col min-w-0">
                     <span className="text-xs font-bold text-white truncate">{currentUser}</span>
                     <span className="text-[10px] text-emerald-400 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Active
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Active & Watching
                     </span>
                   </div>
                 </div>
