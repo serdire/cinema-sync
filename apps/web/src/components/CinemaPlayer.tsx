@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
   ArrowLeft,
-  Mic,
-  MicOff,
   Pause,
   Play,
   Volume2,
@@ -11,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import type { ChatMessage, EmojiBurst, MediaItem, PlaybackState, RoomUser } from '@cinema-sync/shared';
+import { FloatingChat } from './FloatingChat';
 
 declare global {
   interface Window {
@@ -77,18 +76,18 @@ export function CinemaPlayer({
   roomId,
   media,
   playback,
-  users,
+  users: _users,
   messages,
   emojis,
-  inVoice,
-  muted,
-  voiceError,
+  inVoice: _inVoice,
+  muted: _muted,
+  voiceError: _voiceError,
   onExit,
   onSendMessage,
   onSendEmoji,
-  onJoinVoice,
-  onLeaveVoice,
-  onToggleMute,
+  onJoinVoice: _onJoinVoice,
+  onLeaveVoice: _onLeaveVoice,
+  onToggleMute: _onToggleMute,
 }: CinemaPlayerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -99,15 +98,40 @@ export function CinemaPlayer({
 
   const [isPlaying, setIsPlaying] = useState(playback.isPlaying);
   const [currentTime, setCurrentTime] = useState(playback.currentTime);
-  const [duration, setDuration] = useState(media.durationSec || 0);
+  const [_duration, setDuration] = useState(media.durationSec || 0);
   const [videoMuted, setVideoMuted] = useState(false);
-  const [controlsVisible, setControlsVisible] = useState(true);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
-  const hideTimerRef = useRef<number | null>(null);
 
   const flashNotice = (label: string) => {
     setSyncNotice(label);
-    window.setTimeout(() => setSyncNotice((prev) => (prev === label ? null : prev)), 2000);
+    window.setTimeout(() => setSyncNotice((prev) => (prev === label ? null : prev)), 2200);
+  };
+
+  // Helper: send postMessage to YouTube iframe
+  const postToYouTube = (func: string, args: unknown[] = []) => {
+    try {
+      const iframe =
+        ytMountRef.current?.querySelector('iframe') ||
+        document.querySelector<HTMLIFrameElement>('iframe[src*="youtube"]');
+      iframe?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func, args }),
+        '*'
+      );
+    } catch {
+      // ignore cross-origin error
+    }
+  };
+
+  // Helper: send postMessage to VidCore iframe across all common player protocols
+  const postToVidCore = (data: Record<string, unknown>) => {
+    try {
+      const cw = vidcoreIframeRef.current?.contentWindow;
+      if (!cw) return;
+      cw.postMessage(data, '*');
+      cw.postMessage(JSON.stringify(data), '*');
+    } catch {
+      // ignore cross-origin error
+    }
   };
 
   // Setup HTML5 Video / HLS.js
@@ -151,7 +175,7 @@ export function CinemaPlayer({
       video.removeEventListener('timeupdate', onTime);
       hls?.destroy();
     };
-  }, [media.url, media.sourceType]);
+  }, [media.url, media.sourceType, playback.currentTime, playback.isPlaying, socket]);
 
   // Setup YouTube IFrame API when media.sourceType === 'youtube'
   useEffect(() => {
@@ -182,10 +206,16 @@ export function CinemaPlayer({
           },
           onStateChange: (e) => {
             if (suppressSyncRef.current) return;
+            const curTime =
+              typeof e.target?.getCurrentTime === 'function'
+                ? e.target.getCurrentTime()
+                : currentTime;
             if (e.data === window.YT?.PlayerState.PLAYING) {
               setIsPlaying(true);
+              socket.emit('sync:command', { roomId, action: 'play', currentTime: curTime });
             } else if (e.data === window.YT?.PlayerState.PAUSED) {
               setIsPlaying(false);
+              socket.emit('sync:command', { roomId, action: 'pause', currentTime: curTime });
             }
           },
           onError: (e) => {
@@ -224,7 +254,7 @@ export function CinemaPlayer({
       ytPlayerRef.current?.destroy();
       ytPlayerRef.current = null;
     };
-  }, [media.sourceType, media.youtubeId]);
+  }, [media.sourceType, media.youtubeId, playback.currentTime, playback.isPlaying, roomId, socket, currentTime]);
 
   // VidCore Watch Party postMessage listener
   useEffect(() => {
@@ -236,7 +266,7 @@ export function CinemaPlayer({
       if (event.data.type === 'PLAYER_EVENT' && event.data.data) {
         const { event: playerEvent, currentTime: t, duration: d } = event.data.data;
 
-        if (typeof d === 'number' && d > 0 && d !== duration) {
+        if (typeof d === 'number' && d > 0) {
           setDuration(d);
           socket.emit('media:duration', { durationSec: d });
         }
@@ -261,9 +291,9 @@ export function CinemaPlayer({
 
     window.addEventListener('message', onVidCoreMessage);
     return () => window.removeEventListener('message', onVidCoreMessage);
-  }, [currentTime, duration, media.sourceType, roomId, socket]);
+  }, [currentTime, media.sourceType, roomId, socket]);
 
-  // Incoming remote sync commands with < 300ms drift correction
+  // Incoming remote sync commands with drift correction
   useEffect(() => {
     const onSyncUpdate = ({
       action,
@@ -275,14 +305,16 @@ export function CinemaPlayer({
       suppressSyncRef.current = true;
       const getLocalTime = () =>
         media.sourceType === 'youtube'
-          ? ytPlayerRef.current?.getCurrentTime?.() ?? 0
+          ? ytPlayerRef.current?.getCurrentTime?.() ?? currentTime
           : currentTime;
 
       const seekLocal = (t: number) => {
         if (media.sourceType === 'youtube') {
-          ytPlayerRef.current?.seekTo(t, true);
+          try { ytPlayerRef.current?.seekTo(t, true); } catch {}
+          postToYouTube('seekTo', [t, true]);
         } else if (media.sourceType === 'vidcore') {
-          vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'seek', time: t }, '*');
+          postToVidCore({ command: 'seek', time: t });
+          postToVidCore({ action: 'seek', time: t });
         } else if (videoRef.current) {
           videoRef.current.currentTime = t;
         }
@@ -296,17 +328,29 @@ export function CinemaPlayer({
 
       if (action === 'play') {
         setIsPlaying(true);
-        if (media.sourceType === 'youtube') ytPlayerRef.current?.playVideo();
-        else if (media.sourceType === 'vidcore') {
-          vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'play', time: remote.currentTime }, '*');
-        } else videoRef.current?.play().catch(() => {});
-        flashNotice(`${remote.updatedBy} pressed play`);
+        if (media.sourceType === 'youtube') {
+          try { ytPlayerRef.current?.playVideo(); } catch {}
+          postToYouTube('playVideo');
+        } else if (media.sourceType === 'vidcore') {
+          postToVidCore({ command: 'play', time: remote.currentTime });
+          postToVidCore({ action: 'play', time: remote.currentTime });
+          postToVidCore({ type: 'play', time: remote.currentTime });
+        } else {
+          videoRef.current?.play().catch(() => {});
+        }
+        flashNotice(`${remote.updatedBy} played`);
       } else if (action === 'pause') {
         setIsPlaying(false);
-        if (media.sourceType === 'youtube') ytPlayerRef.current?.pauseVideo();
-        else if (media.sourceType === 'vidcore') {
-          vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'pause', time: remote.currentTime }, '*');
-        } else videoRef.current?.pause();
+        if (media.sourceType === 'youtube') {
+          try { ytPlayerRef.current?.pauseVideo(); } catch {}
+          postToYouTube('pauseVideo');
+        } else if (media.sourceType === 'vidcore') {
+          postToVidCore({ command: 'pause', time: remote.currentTime });
+          postToVidCore({ action: 'pause', time: remote.currentTime });
+          postToVidCore({ type: 'pause', time: remote.currentTime });
+        } else {
+          videoRef.current?.pause();
+        }
         flashNotice(`${remote.updatedBy} paused`);
       } else if (action === 'seek') {
         flashNotice(`${remote.updatedBy} jumped to ${fmt(remote.currentTime)}`);
@@ -330,68 +374,88 @@ export function CinemaPlayer({
       const t =
         media.sourceType === 'youtube'
           ? ytPlayerRef.current?.getCurrentTime?.() ?? currentTime
-          : currentTime;
+          : (videoRef.current?.currentTime ?? currentTime);
       socket.emit('sync:command', { roomId, action: 'heartbeat', currentTime: t });
     }, 5000);
     return () => window.clearInterval(id);
   }, [currentTime, isPlaying, media.sourceType, roomId, socket]);
 
   const togglePlay = () => {
+    const willPlay = !isPlaying;
+    setIsPlaying(willPlay);
+
     const t =
       media.sourceType === 'youtube'
-        ? ytPlayerRef.current?.getCurrentTime?.() ?? currentTime
-        : currentTime;
+        ? (ytPlayerRef.current?.getCurrentTime?.() ?? currentTime)
+        : (videoRef.current?.currentTime ?? currentTime);
 
-    if (isPlaying) {
-      setIsPlaying(false);
-      if (media.sourceType === 'youtube') ytPlayerRef.current?.pauseVideo();
-      else if (media.sourceType === 'vidcore') {
-        vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'pause', time: t }, '*');
-      } else videoRef.current?.pause();
-      socket.emit('sync:command', { roomId, action: 'pause', currentTime: t });
-    } else {
-      setIsPlaying(true);
-      if (media.sourceType === 'youtube') ytPlayerRef.current?.playVideo();
-      else if (media.sourceType === 'vidcore') {
-        vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'play', time: t }, '*');
-      } else videoRef.current?.play().catch(() => {});
-      socket.emit('sync:command', { roomId, action: 'play', currentTime: t });
+    if (media.sourceType === 'youtube') {
+      try {
+        if (willPlay) {
+          ytPlayerRef.current?.playVideo();
+        } else {
+          ytPlayerRef.current?.pauseVideo();
+        }
+      } catch {
+        // fallback to postMessage
+      }
+      postToYouTube(willPlay ? 'playVideo' : 'pauseVideo');
+    } else if (media.sourceType === 'vidcore') {
+      const act = willPlay ? 'play' : 'pause';
+      postToVidCore({ command: act, time: t });
+      postToVidCore({ action: act, time: t });
+      postToVidCore({ type: act, time: t });
+      postToVidCore({ event: act, time: t });
+      postToVidCore({ method: act });
+      postToVidCore({ event: 'command', func: willPlay ? 'playVideo' : 'pauseVideo', args: [] });
+    } else if (videoRef.current) {
+      if (willPlay) {
+        videoRef.current.play().catch(() => {});
+      } else {
+        videoRef.current.pause();
+      }
     }
-  };
 
-  const seekTo = (nextTime: number) => {
-    const clamped = Math.max(0, duration > 0 ? Math.min(duration, nextTime) : nextTime);
-    setCurrentTime(clamped);
-    if (media.sourceType === 'youtube') ytPlayerRef.current?.seekTo(clamped, true);
-    else if (media.sourceType === 'vidcore') {
-      vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'seek', time: clamped }, '*');
-    } else if (videoRef.current) videoRef.current.currentTime = clamped;
-    socket.emit('sync:command', { roomId, action: 'seek', currentTime: clamped });
+    socket.emit('sync:command', { roomId, action: willPlay ? 'play' : 'pause', currentTime: t });
+    flashNotice(willPlay ? 'Resumed' : 'Paused');
   };
 
   const toggleVideoMute = () => {
-    const next = !videoMuted;
-    setVideoMuted(next);
-    if (media.sourceType === 'youtube') {
-      if (next) ytPlayerRef.current?.mute();
-      else ytPlayerRef.current?.unMute();
-    } else if (videoRef.current) {
-      videoRef.current.muted = next;
-    }
-  };
+    const nextMute = !videoMuted;
+    setVideoMuted(nextMute);
 
-  const handleMouseMove = () => {
-    setControlsVisible(true);
-    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = window.setTimeout(() => {
-      if (isPlaying) setControlsVisible(false);
-    }, 3200);
+    if (media.sourceType === 'youtube') {
+      try {
+        if (nextMute) {
+          ytPlayerRef.current?.mute();
+        } else {
+          ytPlayerRef.current?.unMute();
+        }
+      } catch {
+        // fallback to postMessage
+      }
+      postToYouTube(nextMute ? 'mute' : 'unMute');
+    } else if (media.sourceType === 'vidcore') {
+      const act = nextMute ? 'mute' : 'unmute';
+      postToVidCore({ command: act });
+      postToVidCore({ action: act });
+      postToVidCore({ type: act });
+      postToVidCore({ event: act });
+      postToVidCore({ command: 'setVolume', volume: nextMute ? 0 : 100 });
+      postToVidCore({ action: 'setVolume', volume: nextMute ? 0 : 100 });
+      postToVidCore({ type: 'setVolume', value: nextMute ? 0 : 1 });
+      postToVidCore({ method: 'setVolume', value: nextMute ? 0 : 1 });
+      postToVidCore({ event: 'command', func: nextMute ? 'mute' : 'unMute', args: [] });
+    } else if (videoRef.current) {
+      videoRef.current.muted = nextMute;
+    }
+
+    flashNotice(nextMute ? 'Sound muted' : 'Sound unmuted');
   };
 
   return (
     <div
       ref={containerRef}
-      onMouseMove={handleMouseMove}
       className="h-screen w-screen bg-black text-white relative overflow-hidden select-none"
     >
       {/* Video Stage: 100% full-bleed and completely unobstructed */}
@@ -419,19 +483,15 @@ export function CinemaPlayer({
 
       {/* Sync toast notification */}
       {syncNotice && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-40 bg-black/80 backdrop-blur-md text-xs text-white/90 px-4 py-1.5 rounded-full border border-white/15 shadow-xl pointer-events-none animate-fadeIn">
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 bg-black/85 backdrop-blur-md text-xs text-white/95 px-4 py-1.5 rounded-full border border-white/15 shadow-2xl pointer-events-none animate-fadeIn">
           {syncNotice}
         </div>
       )}
 
-      {/* Sleek Floating Top Controls: Back, Title, Play/Pause, Mute, Microphone */}
-      <div
-        className={`absolute top-4 inset-x-4 sm:inset-x-8 z-30 flex items-center justify-between pointer-events-none transition-opacity duration-300 ${
-          controlsVisible ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
+      {/* Floating Top Bar: Back, Title, Play/Pause, Mute */}
+      <div className="absolute top-4 inset-x-4 sm:inset-x-8 z-30 flex items-center justify-between pointer-events-none">
         {/* Back button & Title */}
-        <div className="flex items-center gap-2.5 bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-xl pointer-events-auto">
+        <div className="flex items-center gap-2.5 bg-black/80 backdrop-blur-md border border-white/15 px-3.5 py-1.5 rounded-full shadow-xl pointer-events-auto hover:bg-black/90 transition">
           <button
             onClick={onExit}
             className="p-1 rounded-full hover:bg-white/20 transition text-white/90 hover:text-white"
@@ -444,8 +504,8 @@ export function CinemaPlayer({
           </span>
         </div>
 
-        {/* Action Controls: Play/Pause, Mute, Microphone */}
-        <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-2xl pointer-events-auto">
+        {/* Action Controls: Play/Pause, Mute */}
+        <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-2xl pointer-events-auto hover:bg-black/90 transition">
           {/* Play / Pause button */}
           <button
             onClick={togglePlay}
@@ -471,33 +531,18 @@ export function CinemaPlayer({
               <Volume2 className="w-4 h-4 text-neutral-200" />
             )}
           </button>
-
-          <div className="w-px h-4 bg-white/20 mx-0.5" />
-
-          {/* Microphone button */}
-          <button
-            onClick={!inVoice ? onJoinVoice : onToggleMute}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 ${
-              !inVoice
-                ? 'bg-white/10 hover:bg-white/20 text-neutral-300'
-                : muted
-                ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40'
-                : 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40'
-            }`}
-            title={!inVoice ? 'Start Voice (Mic)' : muted ? 'Unmute mic' : 'Mute mic'}
-          >
-            {!inVoice ? (
-              <Mic className="w-3.5 h-3.5 text-neutral-400" />
-            ) : muted ? (
-              <MicOff className="w-3.5 h-3.5 text-amber-400" />
-            ) : (
-              <Mic className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-            )}
-            <span className="text-[11px] font-medium">
-              {!inVoice ? 'Mic' : muted ? 'Muted' : 'Live'}
-            </span>
-          </button>
         </div>
+      </div>
+
+      {/* Floating Chat & Quick Reaction Overlay */}
+      <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 pointer-events-none">
+        <FloatingChat
+          messages={messages}
+          emojis={emojis}
+          onSendMessage={onSendMessage}
+          onSendEmoji={onSendEmoji}
+          mode="overlay"
+        />
       </div>
     </div>
   );

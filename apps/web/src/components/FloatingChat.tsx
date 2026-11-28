@@ -1,8 +1,8 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Send } from 'lucide-react';
+import { MessageSquare, Send, X } from 'lucide-react';
 import type { ChatMessage, EmojiBurst } from '@cinema-sync/shared';
 
-const QUICK_EMOJIS = ['❤️', '😂', '🔥', '😮', '👏'];
+const QUICK_EMOJIS = ['❤️', '😂', '🔥', '😮', '👏', '🍿'];
 
 interface FloatingChatProps {
   messages: ChatMessage[];
@@ -20,19 +20,31 @@ export function FloatingChat({
   mode,
 }: FloatingChatProps) {
   const [draft, setDraft] = useState('');
+  const [isOpen, setIsOpen] = useState(true);
+  const [hasUnread, setHasUnread] = useState(false);
+  const prevMsgCountRef = useRef(messages.length);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [messages]);
+    if (!isOpen && messages.length > prevMsgCountRef.current) {
+      setHasUnread(true);
+    }
+    prevMsgCountRef.current = messages.length;
+  }, [messages, isOpen]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
     onSendMessage(draft);
     setDraft('');
+  };
+
+  const toggleOpen = () => {
+    setIsOpen(!isOpen);
+    if (!isOpen) setHasUnread(false);
   };
 
   if (mode === 'stacked') {
@@ -90,66 +102,99 @@ export function FloatingChat({
   }
 
   return (
-    <div className="pointer-events-none relative w-80 flex flex-col items-end">
-      {/* Floating emoji burst layer */}
-      <div className="pointer-events-none absolute -top-36 right-2 w-36 h-40 overflow-visible">
+    <>
+      {/* Fullscreen Floating Emoji Burst Layer */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-40">
         {emojis.map((b, i) => (
           <div
             key={b.id}
-            style={{ right: `${(i % 4) * 26}px` }}
-            className="animate-emoji-float absolute bottom-0 flex flex-col items-center"
+            style={{
+              right: `${24 + ((i * 47) % 220)}px`,
+              bottom: '90px',
+            }}
+            className="animate-emoji-float absolute flex flex-col items-center"
           >
-            <span className="text-3xl drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">{b.emoji}</span>
+            <span className="text-4xl drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">{b.emoji}</span>
           </div>
         ))}
       </div>
 
-      {/* Borderless translucent chat bubbles */}
-      <div
-        ref={listRef}
-        className="w-full max-h-52 overflow-y-auto no-scrollbar flex flex-col gap-1.5 mb-2.5 px-1"
-      >
-        {messages.slice(-7).map((m) => (
+      {/* Floating Chat Panel & Reaction Bar */}
+      <div className="pointer-events-none relative w-80 max-w-[calc(100vw-32px)] flex flex-col items-end">
+        {/* Chat message bubbles (visible when open) */}
+        {isOpen && (
           <div
-            key={m.id}
-            className="self-end max-w-[92%] rounded-2xl bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-sm shadow-sm"
+            ref={listRef}
+            className="w-full max-h-48 overflow-y-auto no-scrollbar flex flex-col gap-1.5 mb-2 px-1 pointer-events-auto"
           >
-            <span className="font-semibold text-white/95 mr-1.5">{m.userName}</span>
-            <span className="text-white/85">{m.text}</span>
+            {messages.slice(-7).map((m) => (
+              <div
+                key={m.id}
+                className="self-end max-w-[90%] rounded-2xl bg-black/60 backdrop-blur-md border border-white/10 px-3.5 py-1.5 text-xs text-white shadow-lg animate-fadeIn"
+              >
+                <span className="font-semibold text-rose-300 mr-1.5">{m.userName}</span>
+                <span className="text-neutral-200">{m.text}</span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        )}
 
-      {/* Quick emoji bar + minimal translucent input */}
-      <div className="pointer-events-auto w-full flex flex-col gap-1.5">
-        <div className="flex items-center justify-end gap-1">
+        {/* Input box (visible when open) */}
+        {isOpen && (
+          <div className="pointer-events-auto w-full mb-2 animate-fadeIn">
+            <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Whisper something..."
+                className="flex-1 bg-black/70 hover:bg-black/85 focus:bg-black/90 backdrop-blur-md border border-white/15 text-xs text-white placeholder-white/50 rounded-full px-3.5 py-2 outline-none focus:border-rose-500/60 transition shadow-lg"
+              />
+              <button
+                type="submit"
+                className="w-8 h-8 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center text-white transition active:scale-95 shadow-md flex-shrink-0"
+                title="Send"
+              >
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Quick Reaction Bar & Chat Toggle Button */}
+        <div className="pointer-events-auto flex items-center gap-1 bg-black/75 backdrop-blur-md border border-white/15 px-2 py-1 rounded-full shadow-2xl">
+          {/* Chat toggle button */}
+          <button
+            type="button"
+            onClick={toggleOpen}
+            className={`relative p-1.5 rounded-full transition active:scale-90 ${
+              isOpen
+                ? 'bg-white/20 text-white'
+                : 'bg-white/10 hover:bg-white/20 text-neutral-300 hover:text-white'
+            }`}
+            title={isOpen ? 'Hide chat' : 'Open chat'}
+          >
+            {isOpen ? <X className="w-3.5 h-3.5" /> : <MessageSquare className="w-3.5 h-3.5" />}
+            {hasUnread && !isOpen && (
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-black animate-pulse" />
+            )}
+          </button>
+
+          <div className="w-px h-3.5 bg-white/20 mx-0.5" />
+
+          {/* Emojis */}
           {QUICK_EMOJIS.map((emo) => (
             <button
               key={emo}
               type="button"
               onClick={() => onSendEmoji(emo)}
-              className="w-8 h-8 rounded-full bg-black/50 hover:bg-black/75 backdrop-blur-md flex items-center justify-center text-base transition active:scale-90"
+              className="w-7 h-7 rounded-full hover:bg-white/20 active:scale-90 flex items-center justify-center text-sm transition"
+              title={`React ${emo}`}
             >
               {emo}
             </button>
           ))}
         </div>
-
-        <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Whisper in chat..."
-            className="flex-1 bg-black/55 hover:bg-black/70 focus:bg-black/80 backdrop-blur-md text-sm text-white placeholder-white/55 rounded-full px-4 py-2 outline-none transition"
-          />
-          <button
-            type="submit"
-            className="w-9 h-9 rounded-full bg-[#E50914]/90 hover:bg-[#E50914] flex items-center justify-center text-white transition"
-          >
-            <Send className="w-4 h-4" />
-          </button>
-        </form>
       </div>
-    </div>
+    </>
   );
 }
