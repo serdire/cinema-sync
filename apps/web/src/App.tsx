@@ -318,8 +318,8 @@ export function App() {
         <div className="w-full max-w-sm flex flex-col items-center">
           {/* Couple Romantic Header */}
           <div className="flex flex-col items-center mb-6">
-            <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/25 flex items-center justify-center mb-3 shadow-[0_0_24px_rgba(244,63,94,0.3)]">
-              <Heart className="w-5 h-5 text-rose-500 fill-rose-500/30 animate-pulse" />
+            <div className="w-12 h-12 rounded-full bg-[#E50914]/15 border border-[#E50914]/30 flex items-center justify-center mb-3 shadow-[0_0_24px_rgba(229,9,20,0.35)]">
+              <Heart className="w-5 h-5 text-[#E50914] fill-[#E50914]/30 animate-pulse" />
             </div>
             <h1 className="text-2xl font-light tracking-wide text-neutral-100">
               Our Place
@@ -338,7 +338,7 @@ export function App() {
                   key={idx}
                   className={`w-3.5 h-3.5 rounded-full transition-all duration-150 ${
                     isShaking
-                      ? 'bg-rose-500 border-2 border-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.8)]'
+                      ? 'bg-[#E50914] border-2 border-[#f40612] shadow-[0_0_12px_rgba(229,9,20,0.8)]'
                       : filled
                       ? 'bg-white border-2 border-white scale-110 shadow-[0_0_8px_rgba(255,255,255,0.7)]'
                       : 'border-2 border-white/30 bg-transparent'
@@ -351,7 +351,7 @@ export function App() {
           {/* Error / Status Text */}
           <div className="h-6 flex items-center justify-center mb-5">
             {authError ? (
-              <span className="text-rose-400 text-xs font-semibold tracking-wide bg-rose-500/15 border border-rose-500/30 px-3.5 py-1 rounded-full animate-shake">
+              <span className="text-[#E50914] text-xs font-semibold tracking-wide bg-[#E50914]/15 border border-[#E50914]/30 px-3.5 py-1 rounded-full animate-shake">
                 {authError}
               </span>
             ) : null}
@@ -439,7 +439,7 @@ export function App() {
   if (!room || !socketInstance || (!celebrated && authInfo?.isGirlfriend)) {
     return (
       <div className="min-h-screen bg-[#141414] flex flex-col items-center justify-center gap-3 text-neutral-300">
-        <div className="w-8 h-8 rounded-full border-2 border-rose-500 border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-[#E50914] border-t-transparent animate-spin" />
         <p className="text-sm">
           {connected ? 'Entering our place...' : 'Connecting...'}
         </p>

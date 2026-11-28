@@ -71,7 +71,7 @@ export function FloatingChat({
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-black/40">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400">
+            <div className="w-7 h-7 rounded-full bg-[#E50914]/20 border border-[#E50914]/30 flex items-center justify-center text-[#E50914]">
               <MessageSquare className="w-3.5 h-3.5" />
             </div>
             <div>
@@ -107,7 +107,7 @@ export function FloatingChat({
             messages.map((m) => (
               <div key={m.id} className="flex flex-col gap-0.5 animate-fadeIn">
                 <div className="flex items-baseline justify-between px-1">
-                  <span className="text-[11px] font-semibold text-rose-300">{m.userName}</span>
+                  <span className="text-[11px] font-semibold text-[#E50914]">{m.userName}</span>
                   <span className="text-[9px] text-neutral-500">{formatMessageTime(m.timestamp)}</span>
                 </div>
                 <div className="rounded-2xl bg-white/[0.07] border border-white/10 px-3.5 py-2 text-xs text-neutral-200 leading-relaxed shadow-sm">
@@ -139,11 +139,11 @@ export function FloatingChat({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Send a message..."
-            className="flex-1 bg-white/[0.08] hover:bg-white/[0.12] focus:bg-white/[0.15] border border-white/15 rounded-full px-3.5 py-2 text-xs text-white placeholder-neutral-400 outline-none focus:border-rose-500/50 transition shadow-inner"
+            className="flex-1 bg-white/[0.08] hover:bg-white/[0.12] focus:bg-white/[0.15] border border-white/15 rounded-full px-3.5 py-2 text-xs text-white placeholder-neutral-400 outline-none focus:border-[#E50914]/50 transition shadow-inner"
           />
           <button
             type="submit"
-            className="w-8 h-8 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 flex items-center justify-center text-white transition shadow-md flex-shrink-0"
+            className="w-8 h-8 rounded-full bg-[#E50914] hover:bg-[#f40612] active:scale-95 flex items-center justify-center text-white transition shadow-md flex-shrink-0"
             title="Send"
           >
             <Send className="w-3.5 h-3.5" />

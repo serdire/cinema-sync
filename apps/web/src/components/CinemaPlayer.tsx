@@ -593,7 +593,7 @@ export function CinemaPlayer({
               title={videoMuted ? 'Unmute video' : 'Mute video'}
             >
               {videoMuted ? (
-                <VolumeX className="w-4 h-4 text-rose-400" />
+                <VolumeX className="w-4 h-4 text-[#E50914]" />
               ) : (
                 <Volume2 className="w-4 h-4 text-neutral-200" />
               )}
@@ -606,7 +606,7 @@ export function CinemaPlayer({
               onClick={handleToggleChat}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 relative ${
                 isChatOpen
-                  ? 'bg-rose-600 text-white shadow-md'
+                  ? 'bg-[#E50914] text-white shadow-md'
                   : 'bg-white/10 hover:bg-white/20 text-neutral-200'
               }`}
               title={isChatOpen ? 'Close Chat' : 'Open Chat'}
@@ -614,7 +614,7 @@ export function CinemaPlayer({
               <MessageSquare className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Chat</span>
               {unreadCount > 0 && !isChatOpen && (
-                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-[#E50914] animate-pulse" />
               )}
             </button>
           </div>
@@ -643,7 +643,7 @@ export function CinemaPlayer({
             >
               <MessageSquare className="w-3.5 h-3.5" />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-black animate-pulse" />
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#E50914] ring-2 ring-black animate-pulse" />
               )}
             </button>
           </div>

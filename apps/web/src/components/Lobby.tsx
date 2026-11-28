@@ -53,10 +53,10 @@ export function Lobby({
       {/* Top translucent navbar */}
       <header className="fixed top-0 inset-x-0 z-30 flex items-center justify-between px-5 sm:px-10 py-4 bg-gradient-to-b from-black/90 via-black/50 to-transparent">
         <div className="flex items-center gap-2.5">
-          <span className="text-rose-500 font-extrabold tracking-tight text-xl sm:text-2xl">
+          <span className="text-[#E50914] font-black tracking-tight text-xl sm:text-2xl">
             Our Cinema
           </span>
-          <span className="text-[10px] font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/25">
+          <span className="text-[10px] font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-[#E50914]/15 text-[#E50914] border border-[#E50914]/30">
             Private Space
           </span>
         </div>
@@ -95,7 +95,7 @@ export function Lobby({
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/35 to-transparent" />
 
         <div className="relative z-10 px-5 sm:px-10 pb-10 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-rose-500 mb-2">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-[#E50914] mb-2">
             <Film className="w-3.5 h-3.5" />
             Private Watch Room
           </div>
@@ -110,7 +110,7 @@ export function Lobby({
             {heroItem && (
               <button
                 onClick={() => onPlayMedia(heroItem.url, heroItem.title, heroItem.posterUrl)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm sm:text-base shadow-lg shadow-rose-600/30 transition active:scale-95"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#E50914] hover:bg-[#f40612] text-white font-semibold text-sm sm:text-base shadow-lg shadow-[#E50914]/30 transition active:scale-95"
               >
                 <Play className="w-5 h-5 fill-white" />
                 Play Together
