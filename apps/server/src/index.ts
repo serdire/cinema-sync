@@ -195,6 +195,7 @@ io.on('connection', (socket) => {
           sourceType: parsed.sourceType,
           url: parsed.normalizedUrl,
           youtubeId: parsed.youtubeId,
+          imdbId: parsed.imdbId,
           posterUrl: payload.posterUrl || parsed.defaultPoster,
           durationSec: 0,
           progressSec: 0,

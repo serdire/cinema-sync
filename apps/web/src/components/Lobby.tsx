@@ -155,30 +155,39 @@ export function Lobby({
         <section className="px-5 sm:px-10 -mt-2 mb-6 relative z-20">
           <form
             onSubmit={handleLoadUrl}
-            className="max-w-3xl bg-[#1f1f1f] border border-white/10 rounded-xl p-4 flex flex-col sm:flex-row gap-3 shadow-2xl"
+            className="max-w-3xl bg-[#1f1f1f] border border-white/10 rounded-xl p-4 flex flex-col gap-3 shadow-2xl"
           >
-            <div className="flex-1 flex items-center gap-2 bg-black/50 rounded-lg px-3 py-2.5">
-              <Link2 className="w-4 h-4 text-neutral-400 shrink-0" />
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex-1 flex items-center gap-2 bg-black/50 rounded-lg px-3 py-2.5">
+                <Link2 className="w-4 h-4 text-neutral-400 shrink-0" />
+                <input
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  placeholder="Paste IMDb link (e.g. imdb.com/title/tt12042730), YouTube, or MP4..."
+                  className="w-full bg-transparent text-sm text-white placeholder-neutral-500 outline-none"
+                  required
+                />
+              </div>
               <input
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="Paste MP4, HLS (.m3u8), or YouTube URL..."
-                className="w-full bg-transparent text-sm text-white placeholder-neutral-500 outline-none"
-                required
+                value={titleInput}
+                onChange={(e) => setTitleInput(e.target.value)}
+                placeholder="Title (optional)"
+                className="sm:w-48 bg-black/50 rounded-lg px-3 py-2.5 text-sm text-white placeholder-neutral-500 outline-none"
               />
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-lg bg-[#E50914] hover:bg-[#f40612] font-semibold text-sm text-white transition shrink-0"
+              >
+                Watch Now
+              </button>
             </div>
-            <input
-              value={titleInput}
-              onChange={(e) => setTitleInput(e.target.value)}
-              placeholder="Title (optional)"
-              className="sm:w-48 bg-black/50 rounded-lg px-3 py-2.5 text-sm text-white placeholder-neutral-500 outline-none"
-            />
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-lg bg-[#E50914] hover:bg-[#f40612] font-semibold text-sm text-white transition shrink-0"
-            >
-              Watch Now
-            </button>
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-neutral-400">
+              <span className="text-neutral-500">Supports:</span>
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-neutral-300">IMDb Movie (e.g. tt12042730)</span>
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-neutral-300">YouTube</span>
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-neutral-300">VidCore</span>
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-neutral-300">MP4 / HLS</span>
+            </div>
           </form>
         </section>
       )}

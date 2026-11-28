@@ -1,4 +1,4 @@
-export type MediaSourceType = 'mp4' | 'hls' | 'youtube';
+export type MediaSourceType = 'mp4' | 'hls' | 'youtube' | 'vidcore';
 
 export interface MediaItem {
   id: string;
@@ -6,6 +6,7 @@ export interface MediaItem {
   sourceType: MediaSourceType;
   url: string;
   youtubeId?: string;
+  imdbId?: string;
   posterUrl: string;
   durationSec: number;
   progressSec: number;

@@ -29,6 +29,7 @@ declare global {
           events?: {
             onReady?: (e: { target: YTPlayerInstance }) => void;
             onStateChange?: (e: { data: number; target: YTPlayerInstance }) => void;
+            onError?: (e: { data: number; target: YTPlayerInstance }) => void;
           };
         }
       ) => YTPlayerInstance;
@@ -99,6 +100,7 @@ export function CinemaPlayer({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const ytMountRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const vidcoreIframeRef = useRef<HTMLIFrameElement | null>(null);
   const suppressSyncRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(playback.isPlaying);
@@ -118,7 +120,7 @@ export function CinemaPlayer({
 
   // Setup HTML5 Video / HLS.js
   useEffect(() => {
-    if (media.sourceType === 'youtube') return;
+    if (media.sourceType === 'youtube' || media.sourceType === 'vidcore') return;
     const video = videoRef.current;
     if (!video) return;
 
@@ -194,6 +196,15 @@ export function CinemaPlayer({
               setIsPlaying(false);
             }
           },
+          onError: (e) => {
+            let msg = 'Unable to play this YouTube video.';
+            if (e.data === 101 || e.data === 150) {
+              msg = 'YouTube blocked embedding for this video (owner disabled playback on other sites).';
+            } else if (e.data === 100) {
+              msg = 'This YouTube video was not found or is private.';
+            }
+            flashNotice(msg);
+          },
         },
       });
     };
@@ -223,6 +234,43 @@ export function CinemaPlayer({
     };
   }, [media.sourceType, media.youtubeId]);
 
+  // VidCore Watch Party postMessage listener
+  useEffect(() => {
+    if (media.sourceType !== 'vidcore') return;
+
+    const onVidCoreMessage = (event: MessageEvent) => {
+      if (!event.origin.includes('vidcore') || !event.data) return;
+
+      if (event.data.type === 'PLAYER_EVENT' && event.data.data) {
+        const { event: playerEvent, currentTime: t, duration: d } = event.data.data;
+
+        if (typeof d === 'number' && d > 0 && d !== duration) {
+          setDuration(d);
+          socket.emit('media:duration', { durationSec: d });
+        }
+
+        if (suppressSyncRef.current) return;
+
+        if (typeof t === 'number' && Number.isFinite(t)) {
+          setCurrentTime(t);
+        }
+
+        if (playerEvent === 'play') {
+          setIsPlaying(true);
+          socket.emit('sync:command', { roomId, action: 'play', currentTime: t || currentTime });
+        } else if (playerEvent === 'pause') {
+          setIsPlaying(false);
+          socket.emit('sync:command', { roomId, action: 'pause', currentTime: t || currentTime });
+        } else if (playerEvent === 'seeked') {
+          socket.emit('sync:command', { roomId, action: 'seek', currentTime: t || currentTime });
+        }
+      }
+    };
+
+    window.addEventListener('message', onVidCoreMessage);
+    return () => window.removeEventListener('message', onVidCoreMessage);
+  }, [currentTime, duration, media.sourceType, roomId, socket]);
+
   // Incoming remote sync commands with < 300ms drift correction
   useEffect(() => {
     const onSyncUpdate = ({
@@ -236,11 +284,13 @@ export function CinemaPlayer({
       const getLocalTime = () =>
         media.sourceType === 'youtube'
           ? ytPlayerRef.current?.getCurrentTime?.() ?? 0
-          : videoRef.current?.currentTime ?? 0;
+          : currentTime;
 
       const seekLocal = (t: number) => {
         if (media.sourceType === 'youtube') {
           ytPlayerRef.current?.seekTo(t, true);
+        } else if (media.sourceType === 'vidcore') {
+          vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'seek', time: t }, '*');
         } else if (videoRef.current) {
           videoRef.current.currentTime = t;
         }
@@ -255,12 +305,16 @@ export function CinemaPlayer({
       if (action === 'play') {
         setIsPlaying(true);
         if (media.sourceType === 'youtube') ytPlayerRef.current?.playVideo();
-        else videoRef.current?.play().catch(() => {});
+        else if (media.sourceType === 'vidcore') {
+          vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'play', time: remote.currentTime }, '*');
+        } else videoRef.current?.play().catch(() => {});
         flashNotice(`${remote.updatedBy} pressed play`);
       } else if (action === 'pause') {
         setIsPlaying(false);
         if (media.sourceType === 'youtube') ytPlayerRef.current?.pauseVideo();
-        else videoRef.current?.pause();
+        else if (media.sourceType === 'vidcore') {
+          vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'pause', time: remote.currentTime }, '*');
+        } else videoRef.current?.pause();
         flashNotice(`${remote.updatedBy} paused`);
       } else if (action === 'seek') {
         flashNotice(`${remote.updatedBy} jumped to ${fmt(remote.currentTime)}`);
@@ -275,7 +329,7 @@ export function CinemaPlayer({
     return () => {
       socket.off('sync:update', onSyncUpdate);
     };
-  }, [media.sourceType, socket]);
+  }, [currentTime, media.sourceType, socket]);
 
   // Periodic heartbeat every 5s when playing
   useEffect(() => {
@@ -284,7 +338,7 @@ export function CinemaPlayer({
       const t =
         media.sourceType === 'youtube'
           ? ytPlayerRef.current?.getCurrentTime?.() ?? currentTime
-          : videoRef.current?.currentTime ?? currentTime;
+          : currentTime;
       socket.emit('sync:command', { roomId, action: 'heartbeat', currentTime: t });
     }, 5000);
     return () => window.clearInterval(id);
@@ -294,17 +348,21 @@ export function CinemaPlayer({
     const t =
       media.sourceType === 'youtube'
         ? ytPlayerRef.current?.getCurrentTime?.() ?? currentTime
-        : videoRef.current?.currentTime ?? currentTime;
+        : currentTime;
 
     if (isPlaying) {
       setIsPlaying(false);
       if (media.sourceType === 'youtube') ytPlayerRef.current?.pauseVideo();
-      else videoRef.current?.pause();
+      else if (media.sourceType === 'vidcore') {
+        vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'pause', time: t }, '*');
+      } else videoRef.current?.pause();
       socket.emit('sync:command', { roomId, action: 'pause', currentTime: t });
     } else {
       setIsPlaying(true);
       if (media.sourceType === 'youtube') ytPlayerRef.current?.playVideo();
-      else videoRef.current?.play().catch(() => {});
+      else if (media.sourceType === 'vidcore') {
+        vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'play', time: t }, '*');
+      } else videoRef.current?.play().catch(() => {});
       socket.emit('sync:command', { roomId, action: 'play', currentTime: t });
     }
   };
@@ -313,7 +371,9 @@ export function CinemaPlayer({
     const clamped = Math.max(0, duration > 0 ? Math.min(duration, nextTime) : nextTime);
     setCurrentTime(clamped);
     if (media.sourceType === 'youtube') ytPlayerRef.current?.seekTo(clamped, true);
-    else if (videoRef.current) videoRef.current.currentTime = clamped;
+    else if (media.sourceType === 'vidcore') {
+      vidcoreIframeRef.current?.contentWindow?.postMessage({ command: 'seek', time: clamped }, '*');
+    } else if (videoRef.current) videoRef.current.currentTime = clamped;
     socket.emit('sync:command', { roomId, action: 'seek', currentTime: clamped });
   };
 
@@ -358,6 +418,14 @@ export function CinemaPlayer({
       <div className="relative w-full aspect-video md:aspect-auto md:h-full bg-black shrink-0">
         {media.sourceType === 'youtube' ? (
           <div ref={ytMountRef} className="w-full h-full" />
+        ) : media.sourceType === 'vidcore' ? (
+          <iframe
+            ref={vidcoreIframeRef}
+            src={media.url}
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+            referrerPolicy="origin"
+            className="w-full h-full border-0 bg-black"
+          />
         ) : (
           <video
             ref={videoRef}

@@ -4,6 +4,7 @@ export interface ParsedMediaUrl {
   sourceType: MediaSourceType;
   normalizedUrl: string;
   youtubeId?: string;
+  imdbId?: string;
   suggestedTitle: string;
   defaultPoster: string;
 }
@@ -40,10 +41,98 @@ export function extractYouTubeId(rawUrl: string): string | null {
   return null;
 }
 
+export function extractVidCoreDetails(rawUrl: string): {
+  type: 'movie' | 'tv';
+  id: string;
+  season?: string;
+  episode?: string;
+  embedUrl: string;
+} | null {
+  const trimmed = rawUrl.trim();
+
+  // 1. Direct raw IMDb ID: e.g. "tt12042730"
+  const rawImdbMatch = trimmed.match(/^(tt\d{7,10})$/i);
+  if (rawImdbMatch) {
+    const id = rawImdbMatch[1].toLowerCase();
+    return {
+      type: 'movie',
+      id,
+      embedUrl: `https://vidcore.io/movie/${id}?theme=E50914&autoPlay=true`,
+    };
+  }
+
+  // 2. IMDb URL: e.g. https://www.imdb.com/title/tt12042730/...
+  const imdbUrlMatch = trimmed.match(/(?:imdb\.com\/title\/)(tt\d{7,10})/i);
+  if (imdbUrlMatch) {
+    const id = imdbUrlMatch[1].toLowerCase();
+    return {
+      type: 'movie',
+      id,
+      embedUrl: `https://vidcore.io/movie/${id}?theme=E50914&autoPlay=true`,
+    };
+  }
+
+  // 3. VidCore TV: e.g. https://vidcore.io/tv/id/season/episode
+  const vidCoreTvMatch = trimmed.match(/vidcore\.(?:io|org|net)\/tv\/([a-zA-Z0-9_\-]+)\/(\d+)\/(\d+)/i);
+  if (vidCoreTvMatch) {
+    const [, id, season, episode] = vidCoreTvMatch;
+    return {
+      type: 'tv',
+      id,
+      season,
+      episode,
+      embedUrl: `https://vidcore.io/tv/${id}/${season}/${episode}?theme=E50914&autoPlay=true`,
+    };
+  }
+
+  // 4. VidCore Movie: e.g. https://vidcore.io/movie/id
+  const vidCoreMovieMatch = trimmed.match(/vidcore\.(?:io|org|net)\/movie\/([a-zA-Z0-9_\-]+)/i);
+  if (vidCoreMovieMatch) {
+    const id = vidCoreMovieMatch[1];
+    return {
+      type: 'movie',
+      id,
+      embedUrl: `https://vidcore.io/movie/${id}?theme=E50914&autoPlay=true`,
+    };
+  }
+
+  // 5. TMDB URL: e.g. https://www.themoviedb.org/movie/687163
+  const tmdbMovieMatch = trimmed.match(/themoviedb\.org\/movie\/(\d+)/i);
+  if (tmdbMovieMatch) {
+    const id = tmdbMovieMatch[1];
+    return {
+      type: 'movie',
+      id,
+      embedUrl: `https://vidcore.io/movie/${id}?theme=E50914&autoPlay=true`,
+    };
+  }
+
+  return null;
+}
+
 export function parseMediaUrl(rawUrl: string, customTitle?: string): ParsedMediaUrl {
   const trimmed = rawUrl.trim();
-  const ytId = extractYouTubeId(trimmed);
 
+  // Check VidCore / IMDb first
+  const vidcore = extractVidCoreDetails(trimmed);
+  if (vidcore) {
+    const title =
+      customTitle?.trim() ||
+      (vidcore.type === 'tv'
+        ? `TV Series (${vidcore.id.toUpperCase()} S${vidcore.season}E${vidcore.episode})`
+        : `Cinema Feature (${vidcore.id.toUpperCase()})`);
+
+    return {
+      sourceType: 'vidcore',
+      normalizedUrl: vidcore.embedUrl,
+      imdbId: vidcore.id,
+      suggestedTitle: title,
+      defaultPoster: DEFAULT_CINEMA_POSTER,
+    };
+  }
+
+  // Check YouTube
+  const ytId = extractYouTubeId(trimmed);
   if (ytId) {
     return {
       sourceType: 'youtube',
@@ -54,6 +143,7 @@ export function parseMediaUrl(rawUrl: string, customTitle?: string): ParsedMedia
     };
   }
 
+  // Standard direct MP4 / HLS streams
   const lower = trimmed.toLowerCase();
   const isHls = lower.includes('.m3u8');
 
