@@ -19,7 +19,80 @@ import {
 import { RoomStore } from './store';
 
 const PORT = Number(process.env.PORT || 4000);
-const REQUIRED_PASSWORD = (process.env.ROOM_PIN || process.env.ROOM_PASSWORD || process.env.APP_PASSWORD || '').trim();
+interface AuthResult {
+  valid: boolean;
+  userName: string;
+  isGirlfriend: boolean;
+  welcomeMessage?: string;
+}
+
+function verifyPin(providedPin: string, fallbackName?: string): AuthResult {
+  const clean = providedPin.trim();
+  if (!clean) return { valid: false, userName: '', isGirlfriend: false };
+
+  const gfPin = (process.env.GF_PIN || process.env.HER_PIN || process.env.PRIYA_PIN || '').trim();
+  const myPin = (process.env.MY_PIN || process.env.HIS_PIN || process.env.BRAD_PIN || process.env.YASH_PIN || '').trim();
+  const gfName = (process.env.GF_NAME || process.env.HER_NAME || 'Priya').trim();
+  const myName = (process.env.MY_NAME || process.env.HIS_NAME || 'Brad').trim();
+
+  const combined = (process.env.ROOM_PIN || process.env.ROOM_PASSWORD || process.env.APP_PASSWORD || '').trim();
+
+  let c1 = '';
+  let c2 = '';
+  if (combined.includes(',')) {
+    const parts = combined.split(',').map((s) => s.trim());
+    c1 = parts[0] || '';
+    c2 = parts[1] || '';
+  } else if (combined.includes('/')) {
+    const parts = combined.split('/').map((s) => s.trim());
+    c1 = parts[0] || '';
+    c2 = parts[1] || '';
+  }
+
+  const effectiveGfPin = gfPin || c2;
+  const effectiveMyPin = myPin || c1 || (!effectiveGfPin ? combined : '');
+
+  // 1. Check Girlfriend PIN
+  if (effectiveGfPin && clean === effectiveGfPin) {
+    return {
+      valid: true,
+      userName: gfName,
+      isGirlfriend: true,
+      welcomeMessage: `Welcome to our place, ${gfName}! ❤️✨🎉`,
+    };
+  }
+
+  // 2. Check My PIN
+  if (effectiveMyPin && clean === effectiveMyPin) {
+    return {
+      valid: true,
+      userName: myName,
+      isGirlfriend: false,
+      welcomeMessage: `Welcome back, ${myName}! 🍿🎬`,
+    };
+  }
+
+  // 3. Fallback: single combined pin without separate GF_PIN
+  if (combined && clean === combined) {
+    return {
+      valid: true,
+      userName: fallbackName || myName,
+      isGirlfriend: false,
+      welcomeMessage: `Welcome to our place! 🍿`,
+    };
+  }
+
+  // 4. Open development fallback
+  if (!effectiveGfPin && !effectiveMyPin && !combined) {
+    return {
+      valid: true,
+      userName: fallbackName || 'Guest',
+      isGirlfriend: false,
+    };
+  }
+
+  return { valid: false, userName: '', isGirlfriend: false };
+}
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -65,13 +138,21 @@ io.on('connection', (socket) => {
 
   socket.on('room:join', (payload: JoinRoomPayload) => {
     const roomId = (payload.roomId || 'CINEMA-01').trim().toUpperCase();
-    const userName = (payload.userName || 'Guest').trim().slice(0, 24) || 'Guest';
-    const providedPassword = (payload.pin || payload.password || '').trim();
+    const providedPin = (payload.pin || payload.password || '').trim();
 
-    if (REQUIRED_PASSWORD && providedPassword !== REQUIRED_PASSWORD) {
-      socket.emit('room:auth_error', { message: 'Incorrect PIN. Please try again.' });
+    const auth = verifyPin(providedPin, payload.userName);
+    if (!auth.valid) {
+      socket.emit('room:auth_error', { message: 'Incorrect passcode. Try again.' });
       return;
     }
+
+    const userName = auth.userName;
+
+    socket.emit('room:auth_success', {
+      userName: auth.userName,
+      isGirlfriend: auth.isGirlfriend,
+      welcomeMessage: auth.welcomeMessage,
+    });
 
     if (currentRoomId) {
       socket.leave(currentRoomId);

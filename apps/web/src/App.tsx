@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Delete, Lock } from 'lucide-react';
+import { Delete, Heart } from 'lucide-react';
 import type { ChatMessage, EmojiBurst, RoomState } from '@cinema-sync/shared';
 import { Lobby } from './components/Lobby';
 import { CinemaPlayer } from './components/CinemaPlayer';
@@ -22,13 +22,175 @@ const KEYPAD_BUTTONS = [
   { digit: '9', letters: 'W X Y Z' },
 ];
 
+function PartyCelebration({
+  userName,
+  message,
+  onFinish,
+}: {
+  userName: string;
+  message?: string;
+  onFinish: () => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const handleResize = () => {
+      if (!canvas) return;
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    };
+    window.addEventListener('resize', handleResize);
+
+    const colors = [
+      '#ff2a6d',
+      '#ff69b4',
+      '#ffd700',
+      '#ff007f',
+      '#00f5d4',
+      '#a06cd5',
+      '#ffffff',
+      '#ff9e00',
+    ];
+
+    interface Particle {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      size: number;
+      color: string;
+      rotation: number;
+      vRot: number;
+      shape: 'rect' | 'circle' | 'heart';
+      opacity: number;
+    }
+
+    const particles: Particle[] = [];
+
+    // Launch confetti cannons from both bottom corners
+    for (let i = 0; i < 180; i++) {
+      const fromLeft = i % 2 === 0;
+      const angle = fromLeft
+        ? -Math.PI / 4 + (Math.random() - 0.5) * 0.7
+        : -Math.PI * 0.75 + (Math.random() - 0.5) * 0.7;
+      const speed = 12 + Math.random() * 18;
+      particles.push({
+        x: fromLeft ? 0 : width,
+        y: height * 0.9,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: 7 + Math.random() * 9,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rotation: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.25,
+        shape: i % 4 === 0 ? 'heart' : i % 3 === 0 ? 'circle' : 'rect',
+        opacity: 1,
+      });
+    }
+
+    let animId: number;
+    const gravity = 0.35;
+    const drag = 0.985;
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      particles.forEach((p) => {
+        p.vx *= drag;
+        p.vy = p.vy * drag + gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rotation += p.vRot;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.opacity;
+
+        if (p.shape === 'rect') {
+          ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        } else if (p.shape === 'circle') {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.shape === 'heart') {
+          const s = p.size * 0.55;
+          ctx.beginPath();
+          ctx.moveTo(0, s * 0.3);
+          ctx.bezierCurveTo(-s, -s * 0.6, -s * 1.2, s * 0.4, 0, s * 1.2);
+          ctx.bezierCurveTo(s * 1.2, s * 0.4, s, -s * 0.6, 0, s * 0.3);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      animId = requestAnimationFrame(render);
+    };
+
+    animId = requestAnimationFrame(render);
+
+    const timer = setTimeout(() => {
+      onFinish();
+    }, 4200);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      clearTimeout(timer);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [onFinish]);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex flex-col items-center justify-center p-6 select-none animate-fadeIn">
+      <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none" />
+      <div className="relative z-10 flex flex-col items-center text-center max-w-md mx-auto space-y-4">
+        <div className="text-6xl sm:text-7xl animate-bounce">🎉</div>
+        <div className="flex items-center gap-2 text-2xl sm:text-4xl font-bold text-white tracking-tight">
+          <span>Welcome, {userName}!</span>
+          <span className="text-rose-500">❤️</span>
+        </div>
+        <p className="text-base sm:text-lg text-rose-200/90 font-medium max-w-sm">
+          {message || 'Our cinema is ready for you ✨🍿'}
+        </p>
+        <p className="text-xs text-neutral-400">
+          Entering our private screening room...
+        </p>
+        <button
+          onClick={onFinish}
+          className="mt-4 px-7 py-3 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-[#E50914] text-white font-semibold text-sm hover:opacity-95 active:scale-95 shadow-xl shadow-rose-500/30 transition flex items-center gap-2"
+        >
+          <span>Enter Cinema</span>
+          <span>🍿</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
-  const [userName, setUserName] = useState(() => localStorage.getItem('cs_name') || '');
   const [pin, setPin] = useState('');
   const [submittedPin, setSubmittedPin] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [isShaking, setIsShaking] = useState(false);
   const [joined, setJoined] = useState(false);
+
+  const [authInfo, setAuthInfo] = useState<{
+    userName: string;
+    isGirlfriend: boolean;
+    welcomeMessage?: string;
+  } | null>(null);
+  const [showCelebration, setShowCelebration] = useState(false);
+  const [celebrated, setCelebrated] = useState(false);
+
   const [room, setRoom] = useState<RoomState | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [emojis, setEmojis] = useState<EmojiBurst[]>([]);
@@ -49,11 +211,6 @@ export function App() {
     setAuthError(null);
 
     if (nextPin.length === 6) {
-      const finalName = (userName.trim() || 'Alex').slice(0, 24);
-      if (!userName.trim()) {
-        setUserName(finalName);
-      }
-      localStorage.setItem('cs_name', finalName);
       setSubmittedPin(nextPin);
       setJoined(true);
     }
@@ -70,13 +227,6 @@ export function App() {
     if (joined) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === 'INPUT') {
-        if (e.key === 'Enter') {
-          (document.activeElement as HTMLElement)?.blur();
-        }
-        return;
-      }
-
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         handleAddDigit(e.key);
@@ -88,7 +238,7 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [joined, pin, userName]);
+  }, [joined, pin]);
 
   useEffect(() => {
     if (!joined) return;
@@ -102,15 +252,26 @@ export function App() {
       setAuthError(null);
       socket.emit('room:join', {
         roomId: SINGLE_ROOM_ID,
-        userName: userName.trim() || 'Alex',
         pin: submittedPin,
       });
     });
 
     socket.on('disconnect', () => setConnected(false));
 
+    socket.on(
+      'room:auth_success',
+      (info: { userName: string; isGirlfriend: boolean; welcomeMessage?: string }) => {
+        setAuthInfo(info);
+        if (info.isGirlfriend) {
+          setShowCelebration(true);
+        } else {
+          setCelebrated(true);
+        }
+      }
+    );
+
     socket.on('room:auth_error', (err: { message?: string }) => {
-      setAuthError(err?.message || 'Incorrect PIN');
+      setAuthError(err?.message || 'Incorrect passcode');
       setJoined(false);
       setIsShaking(true);
       setTimeout(() => {
@@ -143,39 +304,27 @@ export function App() {
       socketRef.current = null;
       setSocketInstance(null);
     };
-  }, [joined, submittedPin, userName]);
+  }, [joined, submittedPin]);
 
   if (!joined) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#161616] via-[#0d0d0d] to-black flex flex-col items-center justify-center px-4 py-8 select-none text-white">
+      <div className="min-h-screen bg-gradient-to-b from-[#141414] via-[#0c0c0c] to-black flex flex-col items-center justify-center px-4 py-8 select-none text-white">
         <div className="w-full max-w-sm flex flex-col items-center">
-          {/* Header */}
+          {/* Couple Romantic Header */}
           <div className="flex flex-col items-center mb-6">
-            <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-3 shadow-inner">
-              <Lock className="w-5 h-5 text-[#E50914]" />
+            <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/25 flex items-center justify-center mb-3 shadow-[0_0_24px_rgba(244,63,94,0.3)]">
+              <Heart className="w-5 h-5 text-rose-500 fill-rose-500/30 animate-pulse" />
             </div>
-            <div className="text-[#E50914] font-black text-2xl tracking-wider">CINEMA</div>
-            <p className="text-sm font-medium text-neutral-300 mt-1">Enter 6-Digit Passcode</p>
-          </div>
-
-          {/* Name Pill */}
-          <div className="mb-6 flex items-center gap-2 bg-white/5 border border-white/10 hover:border-white/20 rounded-full px-4 py-1.5 transition">
-            <span className="text-xs text-neutral-400">Name:</span>
-            <input
-              type="text"
-              value={userName}
-              onChange={(e) => {
-                setUserName(e.target.value);
-                localStorage.setItem('cs_name', e.target.value);
-              }}
-              placeholder="e.g. Brad"
-              maxLength={20}
-              className="bg-transparent text-xs text-white placeholder-neutral-500 font-semibold outline-none w-24 text-center"
-            />
+            <h1 className="text-2xl font-light tracking-wide text-neutral-100">
+              Our Place
+            </h1>
+            <p className="text-xs text-neutral-400 mt-1 font-medium tracking-widest uppercase">
+              Enter Passcode
+            </p>
           </div>
 
           {/* 6 Passcode Dots */}
-          <div className={`flex items-center justify-center gap-4.5 mb-4 ${isShaking ? 'animate-shake' : ''}`}>
+          <div className={`flex items-center justify-center gap-5 my-5 ${isShaking ? 'animate-shake' : ''}`}>
             {[0, 1, 2, 3, 4, 5].map((idx) => {
               const filled = idx < pin.length;
               return (
@@ -183,10 +332,10 @@ export function App() {
                   key={idx}
                   className={`w-3.5 h-3.5 rounded-full transition-all duration-150 ${
                     isShaking
-                      ? 'bg-red-500 border-2 border-red-400 shadow-[0_0_12px_rgba(239,68,68,0.7)]'
+                      ? 'bg-rose-500 border-2 border-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.8)]'
                       : filled
                       ? 'bg-white border-2 border-white scale-110 shadow-[0_0_8px_rgba(255,255,255,0.7)]'
-                      : 'border-2 border-white/35 bg-transparent'
+                      : 'border-2 border-white/30 bg-transparent'
                   }`}
                 />
               );
@@ -196,14 +345,10 @@ export function App() {
           {/* Error / Status Text */}
           <div className="h-6 flex items-center justify-center mb-5">
             {authError ? (
-              <span className="text-red-400 text-xs font-semibold tracking-wide bg-red-500/15 border border-red-500/30 px-3.5 py-1 rounded-full animate-pulse">
+              <span className="text-rose-400 text-xs font-semibold tracking-wide bg-rose-500/15 border border-rose-500/30 px-3.5 py-1 rounded-full animate-shake">
                 {authError}
               </span>
-            ) : (
-              <span className="text-neutral-500 text-xs tracking-wider">
-                Single private screening room
-              </span>
-            )}
+            ) : null}
           </div>
 
           {/* iPhone Keypad */}
@@ -226,7 +371,7 @@ export function App() {
               </button>
             ))}
 
-            {/* Row 4: Cancel / Clear */}
+            {/* Row 4: Clear */}
             <div className="flex items-center justify-center">
               {pin.length > 0 ? (
                 <button
@@ -271,12 +416,26 @@ export function App() {
     );
   }
 
-  if (!room || !socketInstance) {
+  // If girlfriend entered her passcode, show party popper celebration!
+  if (showCelebration) {
+    return (
+      <PartyCelebration
+        userName={authInfo?.userName || 'Priya'}
+        message={authInfo?.welcomeMessage}
+        onFinish={() => {
+          setShowCelebration(false);
+          setCelebrated(true);
+        }}
+      />
+    );
+  }
+
+  if (!room || !socketInstance || (!celebrated && authInfo?.isGirlfriend)) {
     return (
       <div className="min-h-screen bg-[#141414] flex flex-col items-center justify-center gap-3 text-neutral-300">
-        <div className="w-8 h-8 rounded-full border-2 border-[#E50914] border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-rose-500 border-t-transparent animate-spin" />
         <p className="text-sm">
-          {connected ? 'Entering cinema...' : 'Connecting to cinema...'}
+          {connected ? 'Entering our place...' : 'Connecting...'}
         </p>
       </div>
     );
