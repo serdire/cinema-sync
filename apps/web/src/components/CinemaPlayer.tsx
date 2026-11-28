@@ -45,6 +45,7 @@ interface YTPlayerInstance {
   mute: () => void;
   unMute: () => void;
   setVolume?: (volume: number) => void;
+  getIframe?: () => HTMLIFrameElement;
   destroy: () => void;
 }
 
@@ -319,6 +320,12 @@ export function CinemaPlayer({
               setDuration(dur);
               socket.emit('media:duration', { durationSec: dur });
             }
+            if (videoMuted) {
+              try {
+                e.target.mute?.();
+                e.target.setVolume?.(0);
+              } catch {}
+            }
           },
           onStateChange: (e) => {
             if (suppressSyncRef.current) return;
@@ -547,28 +554,74 @@ export function CinemaPlayer({
     flashNotice(willPlay ? 'Resumed' : 'Paused');
   };
 
+  // Continual sync effect: ensure player is always aligned with videoMuted state
+  useEffect(() => {
+    if (videoRef.current) {
+      try {
+        videoRef.current.muted = videoMuted;
+        videoRef.current.defaultMuted = videoMuted;
+      } catch {}
+    }
+    if (ytPlayerRef.current) {
+      try {
+        if (videoMuted) {
+          ytPlayerRef.current.mute?.();
+          ytPlayerRef.current.setVolume?.(0);
+        } else {
+          ytPlayerRef.current.unMute?.();
+          ytPlayerRef.current.setVolume?.(100);
+        }
+      } catch {}
+    }
+  }, [videoMuted]);
+
   const toggleVideoMute = () => {
     const nextMute = !videoMuted;
     setVideoMuted(nextMute);
 
     // 1. Native HTML5 Video
     if (videoRef.current) {
-      videoRef.current.muted = nextMute;
-      videoRef.current.volume = nextMute ? 0 : 1;
+      try {
+        videoRef.current.muted = nextMute;
+        videoRef.current.defaultMuted = nextMute;
+      } catch {}
+      try {
+        // Safe check: on iOS Safari video.volume is strictly read-only and throws if assigned
+        videoRef.current.volume = nextMute ? 0 : 1;
+      } catch {}
     }
 
     // 2. YouTube API
     try {
-      if (nextMute) {
-        ytPlayerRef.current?.mute?.();
-        ytPlayerRef.current?.setVolume?.(0);
-      } else {
-        ytPlayerRef.current?.unMute?.();
-        ytPlayerRef.current?.setVolume?.(100);
+      if (ytPlayerRef.current) {
+        if (nextMute) {
+          ytPlayerRef.current.mute?.();
+          ytPlayerRef.current.setVolume?.(0);
+        } else {
+          ytPlayerRef.current.unMute?.();
+          ytPlayerRef.current.setVolume?.(100);
+        }
       }
     } catch {}
 
-    // 3. PostMessage broadcast to all embedded iframes (YouTube, VidCore, custom embeds)
+    // 3. Post to YouTube iframe directly
+    try {
+      const ytIframe =
+        ytPlayerRef.current?.getIframe?.() ||
+        document.querySelector<HTMLIFrameElement>('iframe[src*="youtube"]');
+      if (ytIframe?.contentWindow) {
+        ytIframe.contentWindow.postMessage(
+          JSON.stringify({ event: 'command', func: nextMute ? 'mute' : 'unMute', args: [] }),
+          '*'
+        );
+        ytIframe.contentWindow.postMessage(
+          JSON.stringify({ event: 'command', func: 'setVolume', args: [nextMute ? 0 : 100] }),
+          '*'
+        );
+      }
+    } catch {}
+
+    // 4. PostMessage broadcast to all embedded iframes (YouTube, VidCore, custom embeds)
     const iframes = Array.from(document.querySelectorAll('iframe'));
     iframes.forEach((ifr) => {
       try {
@@ -640,7 +693,7 @@ export function CinemaPlayer({
           <div className="flex items-center gap-2 bg-black/85 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-xl pointer-events-auto hover:bg-black/95 transition shrink-0">
             <button
               onClick={onExit}
-              className="p-1 rounded-full hover:bg-white/20 transition text-white/90 hover:text-white"
+              className="p-1 rounded-full hover:bg-white/20 transition text-white/90 hover:text-white touch-manipulation"
               title="Back to Lobby"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -655,7 +708,7 @@ export function CinemaPlayer({
             {/* Play / Pause button */}
             <button
               onClick={togglePlay}
-              className="p-1.5 sm:p-2 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition shadow-sm"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white text-black hover:scale-105 active:scale-95 transition shadow-sm touch-manipulation cursor-pointer"
               title={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (
@@ -668,7 +721,7 @@ export function CinemaPlayer({
             {/* Mute / Unmute video sound button */}
             <button
               onClick={toggleVideoMute}
-              className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition touch-manipulation cursor-pointer"
               title={videoMuted ? 'Unmute video sound' : 'Mute video sound'}
             >
               {videoMuted ? (
@@ -682,7 +735,7 @@ export function CinemaPlayer({
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition touch-manipulation cursor-pointer"
               title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen / Phone Horizontal Mode'}
             >
               {isFullscreen ? (
@@ -716,7 +769,7 @@ export function CinemaPlayer({
             {/* JioHotstar Chat Toggle Button */}
             <button
               onClick={handleToggleChat}
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-semibold transition active:scale-95 relative ${
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 h-8 sm:h-9 rounded-full text-xs font-semibold transition active:scale-95 touch-manipulation cursor-pointer relative ${
                 isChatOpen
                   ? 'bg-[#E50914] text-white shadow-md'
                   : 'bg-white/10 hover:bg-white/20 text-neutral-200'
