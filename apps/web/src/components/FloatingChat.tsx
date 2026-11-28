@@ -46,7 +46,7 @@ export function FloatingChat({
     setDraft('');
   };
 
-  const partnerNames = users.length > 0 ? users.map((u) => u.name).join(' & ') : 'Brad & Chai ❤️';
+  const partnerNames = users.length > 1 ? 'Both in watch party' : `${users[0]?.name || '1 viewer'} connected`;
 
   return (
     <>

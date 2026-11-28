@@ -176,12 +176,15 @@ function PartyCelebration({
   );
 }
 
+const PIN_STORAGE_KEY = 'cinema_sync_pin';
+
 export function App() {
+  const storedPin = typeof window !== 'undefined' ? localStorage.getItem(PIN_STORAGE_KEY) || '' : '';
   const [pin, setPin] = useState('');
-  const [submittedPin, setSubmittedPin] = useState('');
+  const [submittedPin, setSubmittedPin] = useState(storedPin);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isShaking, setIsShaking] = useState(false);
-  const [joined, setJoined] = useState(false);
+  const [joined, setJoined] = useState(!!storedPin);
 
   const [authInfo, setAuthInfo] = useState<{
     userName: string;
@@ -189,7 +192,22 @@ export function App() {
     welcomeMessage?: string;
   } | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
-  const [celebrated, setCelebrated] = useState(false);
+  const [celebrated, setCelebrated] = useState(!!storedPin);
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem(PIN_STORAGE_KEY);
+    } catch {}
+    setPin('');
+    setSubmittedPin('');
+    setJoined(false);
+    setAuthInfo(null);
+    setCelebrated(false);
+    setShowCelebration(false);
+    socketRef.current?.disconnect();
+    setSocketInstance(null);
+    setRoom(null);
+  };
 
   const [room, setRoom] = useState<RoomState | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -262,7 +280,10 @@ export function App() {
       'room:auth_success',
       (info: { userName: string; isGirlfriend: boolean; welcomeMessage?: string }) => {
         setAuthInfo(info);
-        if (info.isGirlfriend) {
+        try {
+          localStorage.setItem(PIN_STORAGE_KEY, submittedPin);
+        } catch {}
+        if (info.isGirlfriend && !storedPin) {
           setShowCelebration(true);
         } else {
           setCelebrated(true);
@@ -271,6 +292,9 @@ export function App() {
     );
 
     socket.on('room:auth_error', (err: { message?: string }) => {
+      try {
+        localStorage.removeItem(PIN_STORAGE_KEY);
+      } catch {}
       setAuthError(err?.message || 'Incorrect passcode');
       setJoined(false);
       setIsShaking(true);
@@ -473,6 +497,8 @@ export function App() {
   return (
     <Lobby
       room={room}
+      currentUser={authInfo?.userName || 'Brad'}
+      onLogout={handleLogout}
       inVoice={voice.inVoice}
       muted={voice.muted}
       voiceError={voice.voiceError}

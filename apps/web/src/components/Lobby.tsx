@@ -1,9 +1,11 @@
 import { FormEvent, useState } from 'react';
-import { Film, Link2, Play, Plus, Trash2 } from 'lucide-react';
+import { Film, Link2, LogOut, Play, Plus, Trash2 } from 'lucide-react';
 import type { MediaItem, RoomState } from '@cinema-sync/shared';
 
 interface LobbyProps {
   room: RoomState;
+  currentUser: string;
+  onLogout: () => void;
   inVoice: boolean;
   muted: boolean;
   voiceError: string | null;
@@ -21,23 +23,38 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+function getGreeting(name: string): { salutation: string; name: string } {
+  const hour = new Date().getHours();
+  let salutation = 'Good evening';
+  if (hour >= 5 && hour < 12) salutation = 'Good morning';
+  else if (hour >= 12 && hour < 17) salutation = 'Good afternoon';
+  return { salutation, name };
+}
+
 export function Lobby({
   room,
-  inVoice,
-  muted,
-  voiceError,
+  currentUser,
+  onLogout,
+  inVoice: _inVoice,
+  muted: _muted,
+  voiceError: _voiceError,
   onPlayMedia,
   onDeleteMedia,
-  onJoinVoice,
-  onLeaveVoice,
-  onToggleMute,
+  onJoinVoice: _onJoinVoice,
+  onLeaveVoice: _onLeaveVoice,
+  onToggleMute: _onToggleMute,
 }: LobbyProps) {
   const [urlInput, setUrlInput] = useState('');
   const [titleInput, setTitleInput] = useState('');
   const [showUrlBar, setShowUrlBar] = useState(false);
 
   const heroItem: MediaItem | undefined = room.continueWatching[0];
-  const uniqueUsers = Array.from(new Map(room.users.map((u) => [u.name, u])).values());
+
+  const partnerName = currentUser.toLowerCase().includes('chai') ? 'Brad' : 'Chai';
+  const isPartnerOnline = room.users.some(
+    (u) => u.name.toLowerCase() === partnerName.toLowerCase()
+  );
+  const greeting = getGreeting(currentUser);
 
   const handleLoadUrl = (e: FormEvent) => {
     e.preventDefault();
@@ -52,31 +69,47 @@ export function Lobby({
     <div className="min-h-screen bg-[#141414] text-white flex flex-col">
       {/* Top translucent navbar */}
       <header className="fixed top-0 inset-x-0 z-30 flex items-center justify-between px-5 sm:px-10 py-4 bg-gradient-to-b from-black/90 via-black/50 to-transparent">
-        <div className="flex items-center gap-2.5">
+        {/* Left: Personalized Time Greeting */}
+        <div className="flex items-center gap-2">
           <span className="text-[#E50914] font-black tracking-tight text-xl sm:text-2xl">
-            Our Cinema
+            {greeting.salutation},
           </span>
-          <span className="text-[10px] font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-[#E50914]/15 text-[#E50914] border border-[#E50914]/30">
-            Private Space
+          <span className="text-white font-bold text-xl sm:text-2xl tracking-tight">
+            {greeting.name}
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Couple online status pill */}
-          <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/15 shadow-xl">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            {uniqueUsers.length >= 2 ? (
-              <span className="text-xs font-semibold text-neutral-200">
-                {uniqueUsers.map((u) => u.name).join(' & ')} ❤️
-              </span>
-            ) : uniqueUsers.length === 1 ? (
-              <div className="flex items-center gap-1.5 text-xs">
-                <span className="font-semibold text-neutral-200">{uniqueUsers[0].name}</span>
-                <span className="text-neutral-500 text-[11px] hidden sm:inline">(Waiting for partner...)</span>
-              </div>
-            ) : (
-              <span className="text-xs text-neutral-400">Ready</span>
-            )}
+        {/* Right: Partner Online Status + Profile & Exit */}
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          {/* Partner online status indicator */}
+          <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-xs shadow-lg">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                isPartnerOnline ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-600'
+              }`}
+            />
+            <span className={isPartnerOnline ? 'text-neutral-200 font-medium' : 'text-neutral-400'}>
+              {partnerName} is {isPartnerOnline ? 'online' : 'offline'}
+            </span>
+          </div>
+
+          {/* Profile Pill & Exit Button */}
+          <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md pl-2 pr-1.5 py-1 rounded-full border border-white/15 shadow-xl">
+            <div className="w-6 h-6 rounded-full bg-[#E50914] text-white flex items-center justify-center text-xs font-bold">
+              {currentUser.slice(0, 1).toUpperCase()}
+            </div>
+            <span className="text-xs font-medium text-neutral-200 hidden sm:inline">
+              {currentUser}
+            </span>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex items-center gap-1 text-[11px] font-medium text-neutral-300 hover:text-white bg-white/10 hover:bg-white/20 active:scale-95 px-2.5 py-1 rounded-full transition ml-0.5"
+              title="Log out & Exit"
+            >
+              <LogOut className="w-3 h-3 text-neutral-400" />
+              <span>Exit</span>
+            </button>
           </div>
         </div>
       </header>
