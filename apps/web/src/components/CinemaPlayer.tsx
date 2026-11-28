@@ -115,9 +115,7 @@ export function CinemaPlayer({
   const suppressSyncRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(playback.isPlaying);
-  const [currentTime, setCurrentTime] = useState(playback.currentTime);
-  const currentTimeRef = useRef(playback.currentTime);
-  currentTimeRef.current = currentTime;
+  const currentTimeRef = useRef(playback.currentTime || 0);
   const [_duration, setDuration] = useState(media.durationSec || 0);
   const [videoMuted, setVideoMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -280,7 +278,9 @@ export function CinemaPlayer({
       }
     };
 
-    const onTime = () => setCurrentTime(video.currentTime);
+    const onTime = () => {
+      currentTimeRef.current = video.currentTime;
+    };
     video.addEventListener('loadedmetadata', onLoaded);
     video.addEventListener('timeupdate', onTime);
 
@@ -306,7 +306,15 @@ export function CinemaPlayer({
     const mountPlayer = () => {
       if (!ytMountRef.current || !window.YT?.Player) return;
       ytPlayerRef.current?.destroy();
-      ytPlayerRef.current = new window.YT.Player(ytMountRef.current, {
+      ytMountRef.current.innerHTML = '';
+
+      const mountPoint = document.createElement('div');
+      mountPoint.id = `yt-embed-${Date.now()}`;
+      mountPoint.style.width = '100%';
+      mountPoint.style.height = '100%';
+      ytMountRef.current.appendChild(mountPoint);
+
+      ytPlayerRef.current = new window.YT.Player(mountPoint.id, {
         videoId: media.youtubeId!,
         playerVars: {
           autoplay: initialPlay ? 1 : 0,
@@ -376,7 +384,9 @@ export function CinemaPlayer({
     const poll = window.setInterval(() => {
       if (ytPlayerRef.current) {
         const t = ytPlayerRef.current.getCurrentTime?.();
-        if (typeof t === 'number' && Number.isFinite(t)) setCurrentTime(t);
+        if (typeof t === 'number' && Number.isFinite(t)) {
+          currentTimeRef.current = t;
+        }
       }
     }, 500);
 
@@ -387,6 +397,9 @@ export function CinemaPlayer({
         ytPlayerRef.current?.destroy();
       } catch {}
       ytPlayerRef.current = null;
+      if (ytMountRef.current) {
+        ytMountRef.current.innerHTML = '';
+      }
     };
   }, [media.id, media.youtubeId, media.sourceType, roomId, socket]);
 
@@ -408,7 +421,7 @@ export function CinemaPlayer({
         if (suppressSyncRef.current) return;
 
         if (typeof t === 'number' && Number.isFinite(t)) {
-          setCurrentTime(t);
+          currentTimeRef.current = t;
         }
 
         if (playerEvent === 'play') {
@@ -460,7 +473,7 @@ export function CinemaPlayer({
         } else if (videoRef.current) {
           videoRef.current.currentTime = t;
         }
-        setCurrentTime(t);
+        currentTimeRef.current = t;
       };
 
       const drift = Math.abs(getLocalTime() - remote.currentTime);
@@ -528,8 +541,8 @@ export function CinemaPlayer({
 
     const t =
       media.sourceType === 'youtube'
-        ? (ytPlayerRef.current?.getCurrentTime?.() ?? currentTime)
-        : (videoRef.current?.currentTime ?? currentTime);
+        ? (ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeRef.current)
+        : (videoRef.current?.currentTime ?? currentTimeRef.current);
 
     if (media.sourceType === 'youtube') {
       try {
