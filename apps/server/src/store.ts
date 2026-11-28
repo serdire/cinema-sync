@@ -7,6 +7,17 @@ const DATA_FILE = path.join(DATA_DIR, 'rooms.json');
 
 const SEED_CONTINUE_WATCHING: MediaItem[] = [
   {
+    id: 'seed-youtube-sample',
+    title: 'Big Buck Bunny (YouTube 4K)',
+    sourceType: 'youtube',
+    url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+    youtubeId: 'aqz-KE-bpKQ',
+    posterUrl: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg',
+    durationSec: 596,
+    progressSec: 0,
+    updatedAt: Date.now() - 1800_000,
+  },
+  {
     id: 'seed-tears-of-steel',
     title: 'Tears of Steel (4K Sci-Fi Short)',
     sourceType: 'mp4',

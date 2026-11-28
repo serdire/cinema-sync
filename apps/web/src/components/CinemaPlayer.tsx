@@ -140,7 +140,11 @@ export function CinemaPlayer({
         video.currentTime = playback.currentTime;
       }
       if (playback.isPlaying) {
-        video.play().catch(() => {});
+        video.play().catch(() => {
+          video.muted = true;
+          setVideoMuted(true);
+          video.play().catch(() => {});
+        });
       }
     };
 
@@ -171,6 +175,8 @@ export function CinemaPlayer({
           modestbranding: 1,
           playsinline: 1,
           start: Math.floor(playback.currentTime || 0),
+          origin: window.location.origin,
+          enablejsapi: 1,
         },
         events: {
           onReady: (e) => {
@@ -351,12 +357,13 @@ export function CinemaPlayer({
       {/* Video Stage: Full-bleed on desktop, top-center 16:9 on vertical mobile */}
       <div className="relative w-full aspect-video md:aspect-auto md:h-full bg-black shrink-0">
         {media.sourceType === 'youtube' ? (
-          <div ref={ytMountRef} className="w-full h-full pointer-events-none" />
+          <div ref={ytMountRef} className="w-full h-full" />
         ) : (
           <video
             ref={videoRef}
             onClick={togglePlay}
             playsInline
+            crossOrigin="anonymous"
             className="w-full h-full object-contain bg-black"
           />
         )}

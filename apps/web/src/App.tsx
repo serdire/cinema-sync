@@ -6,15 +6,18 @@ import { CinemaPlayer } from './components/CinemaPlayer';
 import { useVoiceRoom } from './hooks/useVoiceRoom';
 
 const DEFAULT_SERVER_URL =
-  import.meta.env.VITE_SERVER_URL ||
-  `${window.location.protocol}//${window.location.hostname}:4000`;
+  import.meta.env.VITE_SERVER_URL || 'https://cinema-sync-server.onrender.com';
 
 export function App() {
   const [userName, setUserName] = useState(() => localStorage.getItem('cs_name') || '');
   const [roomId, setRoomId] = useState(() => localStorage.getItem('cs_room') || 'CINEMA-01');
-  const [serverUrl, setServerUrl] = useState(
-    () => localStorage.getItem('cs_server') || DEFAULT_SERVER_URL
-  );
+  const [serverUrl, setServerUrl] = useState(() => {
+    const saved = localStorage.getItem('cs_server');
+    if (!saved || saved.includes(':4000') || saved.includes('localhost')) {
+      return DEFAULT_SERVER_URL;
+    }
+    return saved;
+  });
   const [joined, setJoined] = useState(false);
   const [room, setRoom] = useState<RoomState | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
