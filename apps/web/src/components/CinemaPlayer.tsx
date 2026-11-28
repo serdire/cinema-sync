@@ -116,6 +116,8 @@ export function CinemaPlayer({
 
   const [isPlaying, setIsPlaying] = useState(playback.isPlaying);
   const [currentTime, setCurrentTime] = useState(playback.currentTime);
+  const currentTimeRef = useRef(playback.currentTime);
+  currentTimeRef.current = currentTime;
   const [_duration, setDuration] = useState(media.durationSec || 0);
   const [videoMuted, setVideoMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -292,11 +294,14 @@ export function CinemaPlayer({
       } catch {}
       hls?.destroy();
     };
-  }, [media.url, media.sourceType, playback.currentTime, playback.isPlaying, socket]);
+  }, [media.id, media.url, media.sourceType, socket]);
 
   // Setup YouTube IFrame API when media.sourceType === 'youtube'
   useEffect(() => {
     if (media.sourceType !== 'youtube' || !media.youtubeId) return;
+
+    const initialTime = playback.currentTime || 0;
+    const initialPlay = playback.isPlaying;
 
     const mountPlayer = () => {
       if (!ytMountRef.current || !window.YT?.Player) return;
@@ -304,12 +309,12 @@ export function CinemaPlayer({
       ytPlayerRef.current = new window.YT.Player(ytMountRef.current, {
         videoId: media.youtubeId!,
         playerVars: {
-          autoplay: playback.isPlaying ? 1 : 0,
+          autoplay: initialPlay ? 1 : 0,
           controls: 1,
           rel: 0,
           modestbranding: 1,
           playsinline: 1,
-          start: Math.floor(playback.currentTime || 0),
+          start: Math.floor(initialTime),
           origin: window.location.origin,
           enablejsapi: 1,
         },
@@ -326,13 +331,16 @@ export function CinemaPlayer({
                 e.target.setVolume?.(0);
               } catch {}
             }
+            if (initialPlay) {
+              try { e.target.playVideo(); } catch {}
+            }
           },
           onStateChange: (e) => {
             if (suppressSyncRef.current) return;
             const curTime =
               typeof e.target?.getCurrentTime === 'function'
                 ? e.target.getCurrentTime()
-                : currentTime;
+                : currentTimeRef.current;
             if (e.data === window.YT?.PlayerState.PLAYING) {
               setIsPlaying(true);
               socket.emit('sync:command', { roomId, action: 'play', currentTime: curTime });
@@ -380,7 +388,7 @@ export function CinemaPlayer({
       } catch {}
       ytPlayerRef.current = null;
     };
-  }, [media.sourceType, media.youtubeId, playback.currentTime, playback.isPlaying, roomId, socket, currentTime]);
+  }, [media.id, media.youtubeId, media.sourceType, roomId, socket]);
 
   // VidCore Watch Party postMessage listener
   useEffect(() => {
@@ -405,12 +413,12 @@ export function CinemaPlayer({
 
         if (playerEvent === 'play') {
           setIsPlaying(true);
-          socket.emit('sync:command', { roomId, action: 'play', currentTime: t || currentTime });
+          socket.emit('sync:command', { roomId, action: 'play', currentTime: t || currentTimeRef.current });
         } else if (playerEvent === 'pause') {
           setIsPlaying(false);
-          socket.emit('sync:command', { roomId, action: 'pause', currentTime: t || currentTime });
+          socket.emit('sync:command', { roomId, action: 'pause', currentTime: t || currentTimeRef.current });
         } else if (playerEvent === 'seeked') {
-          socket.emit('sync:command', { roomId, action: 'seek', currentTime: t || currentTime });
+          socket.emit('sync:command', { roomId, action: 'seek', currentTime: t || currentTimeRef.current });
         }
       }
     };
@@ -425,7 +433,7 @@ export function CinemaPlayer({
         } catch {}
       }
     };
-  }, [currentTime, media.sourceType, roomId, socket]);
+  }, [media.id, media.sourceType, roomId, socket]);
 
   // Incoming remote sync commands with drift correction
   useEffect(() => {
@@ -439,8 +447,8 @@ export function CinemaPlayer({
       suppressSyncRef.current = true;
       const getLocalTime = () =>
         media.sourceType === 'youtube'
-          ? ytPlayerRef.current?.getCurrentTime?.() ?? currentTime
-          : currentTime;
+          ? ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeRef.current
+          : currentTimeRef.current;
 
       const seekLocal = (t: number) => {
         if (media.sourceType === 'youtube') {
@@ -499,7 +507,7 @@ export function CinemaPlayer({
     return () => {
       socket.off('sync:update', onSyncUpdate);
     };
-  }, [currentTime, media.sourceType, socket]);
+  }, [media.sourceType, socket]);
 
   // Periodic heartbeat every 5s when playing
   useEffect(() => {
@@ -507,12 +515,12 @@ export function CinemaPlayer({
     const id = window.setInterval(() => {
       const t =
         media.sourceType === 'youtube'
-          ? ytPlayerRef.current?.getCurrentTime?.() ?? currentTime
-          : (videoRef.current?.currentTime ?? currentTime);
+          ? ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeRef.current
+          : (videoRef.current?.currentTime ?? currentTimeRef.current);
       socket.emit('sync:command', { roomId, action: 'heartbeat', currentTime: t });
     }, 5000);
     return () => window.clearInterval(id);
-  }, [currentTime, isPlaying, media.sourceType, roomId, socket]);
+  }, [isPlaying, media.sourceType, roomId, socket]);
 
   const togglePlay = () => {
     const willPlay = !isPlaying;
