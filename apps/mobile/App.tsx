@@ -64,7 +64,8 @@ const QUICK_EMOJIS = ['❤️', '😂', '🔥', '😮', '👏'];
 export default function App() {
   const [userName, setUserName] = useState('');
   const [roomId, setRoomId] = useState('CINEMA-01');
-  const [serverUrl, setServerUrl] = useState('http://192.168.1.5:4000');
+  const [password, setPassword] = useState('');
+  const [serverUrl, setServerUrl] = useState('https://cinema-sync-server.onrender.com');
   const [joined, setJoined] = useState(false);
 
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -85,7 +86,13 @@ export default function App() {
     socketRef.current = socket;
 
     socket.on('connect', () => {
-      socket.emit('room:join', { roomId: roomId.trim().toUpperCase(), userName: userName.trim() });
+      socket.emit('room:join', { roomId: roomId.trim().toUpperCase(), userName: userName.trim(), password: password.trim() });
+    });
+
+    socket.on('room:auth_error', (err: { message?: string }) => {
+      alert(err?.message || 'Incorrect room password');
+      setJoined(false);
+      socket.disconnect();
     });
 
     socket.on('room:state', (next: RoomState) => {
@@ -200,7 +207,17 @@ export default function App() {
             style={styles.input}
           />
 
-          <Text style={styles.label}>Laptop Wi-Fi Server URL</Text>
+          <Text style={styles.label}>Room Password</Text>
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Enter password..."
+            placeholderTextColor="#737373"
+            secureTextEntry
+            style={styles.input}
+          />
+
+          <Text style={styles.label}>Server URL</Text>
           <TextInput
             value={serverUrl}
             onChangeText={setServerUrl}

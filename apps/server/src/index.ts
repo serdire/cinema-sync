@@ -19,6 +19,7 @@ import {
 import { RoomStore } from './store';
 
 const PORT = Number(process.env.PORT || 4000);
+const REQUIRED_PASSWORD = (process.env.ROOM_PASSWORD || process.env.APP_PASSWORD || '').trim();
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -65,6 +66,12 @@ io.on('connection', (socket) => {
   socket.on('room:join', (payload: JoinRoomPayload) => {
     const roomId = (payload.roomId || 'CINEMA-01').trim().toUpperCase();
     const userName = (payload.userName || 'Guest').trim().slice(0, 24) || 'Guest';
+    const providedPassword = (payload.password || '').trim();
+
+    if (REQUIRED_PASSWORD && providedPassword !== REQUIRED_PASSWORD) {
+      socket.emit('room:auth_error', { message: 'Incorrect room password. Please try again.' });
+      return;
+    }
 
     if (currentRoomId) {
       socket.leave(currentRoomId);

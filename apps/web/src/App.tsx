@@ -18,6 +18,8 @@ export function App() {
     }
     return saved;
   });
+  const [password, setPassword] = useState(() => localStorage.getItem('cs_pass') || '');
+  const [authError, setAuthError] = useState<string | null>(null);
   const [joined, setJoined] = useState(false);
   const [room, setRoom] = useState<RoomState | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -41,14 +43,22 @@ export function App() {
 
     socket.on('connect', () => {
       setConnected(true);
-      socket.emit('room:join', { roomId, userName });
+      setAuthError(null);
+      socket.emit('room:join', { roomId, userName, password });
     });
 
     socket.on('disconnect', () => setConnected(false));
 
+    socket.on('room:auth_error', (err: { message?: string }) => {
+      setAuthError(err?.message || 'Incorrect room password');
+      setJoined(false);
+      socket.disconnect();
+    });
+
     socket.on('room:state', (nextRoom: RoomState) => {
       setRoom(nextRoom);
       setMessages(nextRoom.recentMessages || []);
+      setAuthError(null);
     });
 
     socket.on('chat:message', (msg: ChatMessage) => {
@@ -72,9 +82,11 @@ export function App() {
   const handleJoin = (e: FormEvent) => {
     e.preventDefault();
     if (!userName.trim() || !roomId.trim()) return;
+    setAuthError(null);
     localStorage.setItem('cs_name', userName.trim());
     localStorage.setItem('cs_room', roomId.trim().toUpperCase());
     localStorage.setItem('cs_server', serverUrl.trim());
+    localStorage.setItem('cs_pass', password.trim());
     setJoined(true);
   };
 
@@ -91,6 +103,12 @@ export function App() {
               Enter your private two-person watch room.
             </p>
           </div>
+
+          {authError && (
+            <div className="bg-red-500/20 border border-red-500/50 text-red-200 text-xs px-3.5 py-2.5 rounded-lg">
+              {authError}
+            </div>
+          )}
 
           <div className="space-y-3">
             <div>
@@ -111,6 +129,21 @@ export function App() {
                 onChange={(e) => setRoomId(e.target.value.toUpperCase())}
                 placeholder="CINEMA-01"
                 className="w-full bg-[#1f1f1f] rounded-lg px-4 py-3 text-sm font-mono text-white outline-none focus:ring-2 focus:ring-[#E50914]"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-neutral-400 mb-1">Entrance Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setAuthError(null);
+                }}
+                placeholder="Enter room password..."
+                className="w-full bg-[#1f1f1f] rounded-lg px-4 py-3 text-sm text-white outline-none focus:ring-2 focus:ring-[#E50914]"
                 required
               />
             </div>
