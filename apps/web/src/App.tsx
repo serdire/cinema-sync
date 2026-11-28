@@ -179,6 +179,9 @@ export function App() {
       onPlayMedia={(url, title, posterUrl) =>
         socketInstance.emit('media:load', { roomId: room.roomId, url, title, posterUrl })
       }
+      onDeleteMedia={(mediaId) =>
+        socketInstance.emit('media:delete', { roomId: room.roomId, mediaId })
+      }
       onJoinVoice={voice.joinVoice}
       onLeaveVoice={voice.leaveVoice}
       onToggleMute={voice.toggleMute}

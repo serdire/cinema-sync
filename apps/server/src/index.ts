@@ -135,6 +135,14 @@ io.on('connection', (socket) => {
     io.to(room.roomId).emit('room:state', room);
   });
 
+  socket.on('media:delete', (payload: { roomId?: string; mediaId: string }) => {
+    const targetRoomId = payload.roomId || currentRoomId;
+    if (!targetRoomId || !payload.mediaId) return;
+    const room = store.getOrCreateRoom(targetRoomId);
+    store.deleteContinueWatching(targetRoomId, payload.mediaId);
+    io.to(room.roomId).emit('room:state', room);
+  });
+
   socket.on('sync:command', (payload: SyncCommandPayload) => {
     if (!currentRoomId || !currentUser) return;
     const room = store.getOrCreateRoom(currentRoomId);

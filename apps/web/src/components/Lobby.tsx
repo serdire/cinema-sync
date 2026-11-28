@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Film, Link2, Mic, Play, Plus, Users } from 'lucide-react';
+import { Film, Link2, Mic, Play, Plus, Trash2, Users } from 'lucide-react';
 import type { MediaItem, RoomState } from '@cinema-sync/shared';
 import { VoicePill } from './VoicePill';
 
@@ -9,6 +9,7 @@ interface LobbyProps {
   muted: boolean;
   voiceError: string | null;
   onPlayMedia: (url: string, title?: string, posterUrl?: string) => void;
+  onDeleteMedia?: (mediaId: string) => void;
   onJoinVoice: () => void;
   onLeaveVoice: () => void;
   onToggleMute: () => void;
@@ -27,6 +28,7 @@ export function Lobby({
   muted,
   voiceError,
   onPlayMedia,
+  onDeleteMedia,
   onJoinVoice,
   onLeaveVoice,
   onToggleMute,
@@ -196,10 +198,10 @@ export function Lobby({
                 : 0;
 
             return (
-              <button
+              <div
                 key={item.id}
                 onClick={() => onPlayMedia(item.url, item.title, item.posterUrl)}
-                className="group text-left relative rounded-lg overflow-hidden bg-[#1f1f1f] transition-transform duration-200 hover:scale-[1.02] focus:outline-none"
+                className="group text-left relative rounded-lg overflow-hidden bg-[#1f1f1f] transition-transform duration-200 hover:scale-[1.02] cursor-pointer"
               >
                 <div className="relative aspect-video w-full overflow-hidden">
                   <img
@@ -211,6 +213,19 @@ export function Lobby({
                   <span className="absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-black/70 text-neutral-200">
                     {item.sourceType}
                   </span>
+                  {onDeleteMedia && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteMedia(item.id);
+                      }}
+                      title="Remove from list"
+                      className="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-black/70 hover:bg-[#E50914] flex items-center justify-center text-white/75 hover:text-white transition shadow opacity-80 sm:opacity-0 sm:group-hover:opacity-100"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
                     <div className="w-12 h-12 rounded-full bg-[#E50914]/90 flex items-center justify-center shadow-lg">
                       <Play className="w-5 h-5 fill-white text-white ml-0.5" />
@@ -232,7 +247,7 @@ export function Lobby({
                     {formatTime(item.progressSec)}
                   </span>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>

@@ -132,6 +132,16 @@ export class RoomStore {
     this.persist();
   }
 
+  deleteContinueWatching(roomId: string, mediaId: string): void {
+    const room = this.getOrCreateRoom(roomId);
+    room.continueWatching = room.continueWatching.filter((m) => m.id !== mediaId);
+    if (room.activeMedia?.id === mediaId) {
+      room.activeMedia = null;
+      room.playback.isPlaying = false;
+    }
+    this.persist();
+  }
+
   updateProgress(roomId: string, currentTime: number, durationSec?: number): void {
     const room = this.getOrCreateRoom(roomId);
     if (!room.activeMedia) return;
