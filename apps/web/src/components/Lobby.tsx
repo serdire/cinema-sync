@@ -1,7 +1,6 @@
 import { FormEvent, useState } from 'react';
-import { Film, Link2, Mic, Play, Plus, Trash2, Users } from 'lucide-react';
+import { Film, Link2, Play, Plus, Trash2 } from 'lucide-react';
 import type { MediaItem, RoomState } from '@cinema-sync/shared';
-import { VoicePill } from './VoicePill';
 
 interface LobbyProps {
   room: RoomState;
@@ -38,6 +37,7 @@ export function Lobby({
   const [showUrlBar, setShowUrlBar] = useState(false);
 
   const heroItem: MediaItem | undefined = room.continueWatching[0];
+  const uniqueUsers = Array.from(new Map(room.users.map((u) => [u.name, u])).values());
 
   const handleLoadUrl = (e: FormEvent) => {
     e.preventDefault();
@@ -52,45 +52,31 @@ export function Lobby({
     <div className="min-h-screen bg-[#141414] text-white flex flex-col">
       {/* Top translucent navbar */}
       <header className="fixed top-0 inset-x-0 z-30 flex items-center justify-between px-5 sm:px-10 py-4 bg-gradient-to-b from-black/90 via-black/50 to-transparent">
-        <div className="flex items-center gap-3">
-          <span className="text-[#E50914] font-black tracking-tight text-2xl">CINEMA</span>
-          <span className="text-xs font-medium tracking-widest uppercase px-2.5 py-0.5 rounded-full bg-white/10 text-neutral-200">
-            Private Cinema
+        <div className="flex items-center gap-2.5">
+          <span className="text-rose-500 font-extrabold tracking-tight text-xl sm:text-2xl">
+            Our Cinema
+          </span>
+          <span className="text-[10px] font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/25">
+            Private Space
           </span>
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Live online user avatars */}
-          <div className="flex items-center gap-2 bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
-            <Users className="w-3.5 h-3.5 text-neutral-400 hidden sm:block" />
-            <div className="flex items-center -space-x-1.5">
-              {room.users.map((u) => (
-                <div
-                  key={u.id}
-                  title={`${u.name} — Online`}
-                  className="relative w-7 h-7 rounded-full bg-neutral-800 border border-white/25 flex items-center justify-center text-xs font-semibold"
-                >
-                  {u.avatarInitials}
-                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#141414]" />
-                </div>
-              ))}
-            </div>
-            <span className="text-xs text-neutral-300 hidden sm:inline">
-              {room.users.length} online
-            </span>
-          </div>
-
-          <div className="hidden md:block">
-            <VoicePill
-              users={room.users}
-              inVoice={inVoice}
-              muted={muted}
-              voiceError={voiceError}
-              onJoinVoice={onJoinVoice}
-              onLeaveVoice={onLeaveVoice}
-              onToggleMute={onToggleMute}
-              compact
-            />
+          {/* Couple online status pill */}
+          <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/15 shadow-xl">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            {uniqueUsers.length >= 2 ? (
+              <span className="text-xs font-semibold text-neutral-200">
+                {uniqueUsers.map((u) => u.name).join(' & ')} ❤️
+              </span>
+            ) : uniqueUsers.length === 1 ? (
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="font-semibold text-neutral-200">{uniqueUsers[0].name}</span>
+                <span className="text-neutral-500 text-[11px] hidden sm:inline">(Waiting for partner...)</span>
+              </div>
+            ) : (
+              <span className="text-xs text-neutral-400">Ready</span>
+            )}
           </div>
         </div>
       </header>
@@ -109,7 +95,7 @@ export function Lobby({
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/35 to-transparent" />
 
         <div className="relative z-10 px-5 sm:px-10 pb-10 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-[#E50914] mb-2">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-rose-500 mb-2">
             <Film className="w-3.5 h-3.5" />
             Private Watch Room
           </div>
@@ -117,14 +103,14 @@ export function Lobby({
             {heroItem?.title || 'Ready for Movie Night'}
           </h1>
           <p className="text-sm sm:text-base text-neutral-300 mb-6 max-w-xl">
-            Synchronized playback across desktop and mobile with live voice and borderless floating reactions.
+            Synchronized playback across all our devices with real-time reactions and private chat.
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
             {heroItem && (
               <button
                 onClick={() => onPlayMedia(heroItem.url, heroItem.title, heroItem.posterUrl)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded bg-[#E50914] hover:bg-[#f40612] text-white font-semibold text-sm sm:text-base shadow-lg shadow-[#E50914]/30 transition active:scale-95"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm sm:text-base shadow-lg shadow-rose-600/30 transition active:scale-95"
               >
                 <Play className="w-5 h-5 fill-white" />
                 Play Together
@@ -132,19 +118,11 @@ export function Lobby({
             )}
 
             <button
-              onClick={inVoice ? onLeaveVoice : onJoinVoice}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded bg-white/15 hover:bg-white/25 backdrop-blur-md text-white font-semibold text-sm sm:text-base transition"
-            >
-              <Mic className="w-4 h-4" />
-              {inVoice ? 'Voice Active' : 'Start Voice'}
-            </button>
-
-            <button
               onClick={() => setShowUrlBar((v) => !v)}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded bg-black/50 hover:bg-black/75 border border-white/15 text-white font-medium text-sm sm:text-base transition"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-black/60 hover:bg-black/80 border border-white/20 text-white font-medium text-sm sm:text-base transition"
             >
               <Plus className="w-4 h-4" />
-              Load Link
+              Load Movie / Link
             </button>
           </div>
         </div>

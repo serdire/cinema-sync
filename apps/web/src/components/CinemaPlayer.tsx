@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
   ArrowLeft,
+  MessageSquare,
   Pause,
   Play,
   Volume2,
@@ -9,7 +10,7 @@ import {
 } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import type { ChatMessage, EmojiBurst, MediaItem, PlaybackState, RoomUser } from '@cinema-sync/shared';
-import { FloatingChat } from './FloatingChat';
+import { FloatingChat, QUICK_EMOJIS } from './FloatingChat';
 
 declare global {
   interface Window {
@@ -76,7 +77,7 @@ export function CinemaPlayer({
   roomId,
   media,
   playback,
-  users: _users,
+  users,
   messages,
   emojis,
   inVoice: _inVoice,
@@ -101,6 +102,32 @@ export function CinemaPlayer({
   const [_duration, setDuration] = useState(media.durationSec || 0);
   const [videoMuted, setVideoMuted] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+
+  // JioHotstar sidebar chat state
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const prevMsgLengthRef = useRef(messages.length);
+
+  useEffect(() => {
+    if (!isChatOpen && messages.length > prevMsgLengthRef.current) {
+      setUnreadCount((c) => c + (messages.length - prevMsgLengthRef.current));
+    }
+    prevMsgLengthRef.current = messages.length;
+  }, [messages, isChatOpen]);
+
+  const handleOpenChat = () => {
+    setIsChatOpen(true);
+    setUnreadCount(0);
+  };
+
+  const handleToggleChat = () => {
+    if (isChatOpen) {
+      setIsChatOpen(false);
+    } else {
+      setIsChatOpen(true);
+      setUnreadCount(0);
+    }
+  };
 
   const flashNotice = (label: string) => {
     setSyncNotice(label);
@@ -133,6 +160,29 @@ export function CinemaPlayer({
       // ignore cross-origin error
     }
   };
+
+  // Clean up any lingering audio/media when unmounting or switching media
+  useEffect(() => {
+    return () => {
+      if (videoRef.current) {
+        try {
+          videoRef.current.pause();
+          videoRef.current.removeAttribute('src');
+          videoRef.current.load();
+        } catch {}
+      }
+      try {
+        ytPlayerRef.current?.pauseVideo();
+        ytPlayerRef.current?.destroy();
+      } catch {}
+      if (vidcoreIframeRef.current) {
+        try {
+          vidcoreIframeRef.current.contentWindow?.postMessage({ command: 'pause' }, '*');
+          vidcoreIframeRef.current.src = 'about:blank';
+        } catch {}
+      }
+    };
+  }, [media.id, media.url]);
 
   // Setup HTML5 Video / HLS.js
   useEffect(() => {
@@ -173,6 +223,11 @@ export function CinemaPlayer({
     return () => {
       video.removeEventListener('loadedmetadata', onLoaded);
       video.removeEventListener('timeupdate', onTime);
+      try {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      } catch {}
       hls?.destroy();
     };
   }, [media.url, media.sourceType, playback.currentTime, playback.isPlaying, socket]);
@@ -251,7 +306,10 @@ export function CinemaPlayer({
 
     return () => {
       window.clearInterval(poll);
-      ytPlayerRef.current?.destroy();
+      try {
+        ytPlayerRef.current?.pauseVideo();
+        ytPlayerRef.current?.destroy();
+      } catch {}
       ytPlayerRef.current = null;
     };
   }, [media.sourceType, media.youtubeId, playback.currentTime, playback.isPlaying, roomId, socket, currentTime]);
@@ -290,7 +348,15 @@ export function CinemaPlayer({
     };
 
     window.addEventListener('message', onVidCoreMessage);
-    return () => window.removeEventListener('message', onVidCoreMessage);
+    return () => {
+      window.removeEventListener('message', onVidCoreMessage);
+      if (vidcoreIframeRef.current) {
+        try {
+          vidcoreIframeRef.current.contentWindow?.postMessage({ command: 'pause' }, '*');
+          vidcoreIframeRef.current.src = 'about:blank';
+        } catch {}
+      }
+    };
   }, [currentTime, media.sourceType, roomId, socket]);
 
   // Incoming remote sync commands with drift correction
@@ -456,94 +522,147 @@ export function CinemaPlayer({
   return (
     <div
       ref={containerRef}
-      className="h-screen w-screen bg-black text-white relative overflow-hidden select-none"
+      className="h-screen w-screen bg-black text-white relative flex overflow-hidden select-none"
     >
-      {/* Video Stage: 100% full-bleed and completely unobstructed */}
-      <div className="w-full h-full bg-black">
-        {media.sourceType === 'youtube' ? (
-          <div ref={ytMountRef} className="w-full h-full" />
-        ) : media.sourceType === 'vidcore' ? (
-          <iframe
-            ref={vidcoreIframeRef}
-            src={media.url}
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            referrerPolicy="origin"
-            className="w-full h-full border-0 bg-black"
-          />
-        ) : (
-          <video
-            ref={videoRef}
-            controls
-            playsInline
-            crossOrigin="anonymous"
-            className="w-full h-full object-contain bg-black"
-          />
+      {/* Video Stage: flex-1 ensures it shares screen gracefully with right chat sidebar */}
+      <div className="flex-1 h-full bg-black relative flex items-center justify-center min-w-0 transition-all duration-300">
+        <div className="w-full h-full bg-black">
+          {media.sourceType === 'youtube' ? (
+            <div ref={ytMountRef} className="w-full h-full" />
+          ) : media.sourceType === 'vidcore' ? (
+            <iframe
+              ref={vidcoreIframeRef}
+              src={media.url}
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              referrerPolicy="origin"
+              className="w-full h-full border-0 bg-black"
+            />
+          ) : (
+            <video
+              ref={videoRef}
+              controls
+              playsInline
+              crossOrigin="anonymous"
+              className="w-full h-full object-contain bg-black"
+            />
+          )}
+        </div>
+
+        {/* Sync toast notification */}
+        {syncNotice && (
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 bg-black/85 backdrop-blur-md text-xs text-white/95 px-4 py-1.5 rounded-full border border-white/15 shadow-2xl pointer-events-none animate-fadeIn">
+            {syncNotice}
+          </div>
+        )}
+
+        {/* Floating Top Bar: Back, Title, Play/Pause, Mute, Chat Toggle */}
+        <div className="absolute top-4 inset-x-4 sm:inset-x-6 z-30 flex items-center justify-between pointer-events-none">
+          {/* Back button & Title */}
+          <div className="flex items-center gap-2.5 bg-black/80 backdrop-blur-md border border-white/15 px-3.5 py-1.5 rounded-full shadow-xl pointer-events-auto hover:bg-black/90 transition">
+            <button
+              onClick={onExit}
+              className="p-1 rounded-full hover:bg-white/20 transition text-white/90 hover:text-white"
+              title="Back to Lobby"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <span className="text-xs font-semibold max-w-[120px] sm:max-w-xs truncate text-neutral-200">
+              {media.title}
+            </span>
+          </div>
+
+          {/* Action Controls: Play/Pause, Mute, Chat Button */}
+          <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-2xl pointer-events-auto hover:bg-black/90 transition">
+            {/* Play / Pause button */}
+            <button
+              onClick={togglePlay}
+              className="p-2 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition shadow-sm"
+              title={isPlaying ? 'Pause' : 'Play'}
+            >
+              {isPlaying ? (
+                <Pause className="w-4 h-4 fill-black" />
+              ) : (
+                <Play className="w-4 h-4 fill-black ml-0.5" />
+              )}
+            </button>
+
+            {/* Mute / Unmute video button */}
+            <button
+              onClick={toggleVideoMute}
+              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition"
+              title={videoMuted ? 'Unmute video' : 'Mute video'}
+            >
+              {videoMuted ? (
+                <VolumeX className="w-4 h-4 text-rose-400" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-neutral-200" />
+              )}
+            </button>
+
+            <div className="w-px h-4 bg-white/20 mx-0.5" />
+
+            {/* JioHotstar Chat Toggle Button */}
+            <button
+              onClick={handleToggleChat}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 relative ${
+                isChatOpen
+                  ? 'bg-rose-600 text-white shadow-md'
+                  : 'bg-white/10 hover:bg-white/20 text-neutral-200'
+              }`}
+              title={isChatOpen ? 'Close Chat' : 'Open Chat'}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Chat</span>
+              {unreadCount > 0 && !isChatOpen && (
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Minimal Floating Reaction Bar in bottom-right (only when Chat Sidebar is closed) */}
+        {!isChatOpen && (
+          <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 pointer-events-auto flex items-center gap-1 bg-black/75 backdrop-blur-md border border-white/15 px-2.5 py-1 rounded-full shadow-2xl animate-fadeIn">
+            {QUICK_EMOJIS.map((emo) => (
+              <button
+                key={emo}
+                type="button"
+                onClick={() => onSendEmoji(emo)}
+                className="w-7 h-7 rounded-full hover:bg-white/20 active:scale-90 flex items-center justify-center text-sm transition"
+                title={`React ${emo}`}
+              >
+                {emo}
+              </button>
+            ))}
+            <div className="w-px h-3.5 bg-white/20 mx-0.5" />
+            <button
+              type="button"
+              onClick={handleOpenChat}
+              className="relative p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-neutral-300 hover:text-white transition active:scale-90"
+              title="Open Chat"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-black animate-pulse" />
+              )}
+            </button>
+          </div>
         )}
       </div>
 
-      {/* Sync toast notification */}
-      {syncNotice && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 bg-black/85 backdrop-blur-md text-xs text-white/95 px-4 py-1.5 rounded-full border border-white/15 shadow-2xl pointer-events-none animate-fadeIn">
-          {syncNotice}
+      {/* JioHotstar Style Dedicated Right-Hand Chat Sidebar */}
+      {isChatOpen && (
+        <div className="w-80 sm:w-88 h-full flex-shrink-0 z-40 transition-all duration-300 animate-fadeIn">
+          <FloatingChat
+            messages={messages}
+            emojis={emojis}
+            users={users}
+            onSendMessage={onSendMessage}
+            onSendEmoji={onSendEmoji}
+            onClose={() => setIsChatOpen(false)}
+          />
         </div>
       )}
-
-      {/* Floating Top Bar: Back, Title, Play/Pause, Mute */}
-      <div className="absolute top-4 inset-x-4 sm:inset-x-8 z-30 flex items-center justify-between pointer-events-none">
-        {/* Back button & Title */}
-        <div className="flex items-center gap-2.5 bg-black/80 backdrop-blur-md border border-white/15 px-3.5 py-1.5 rounded-full shadow-xl pointer-events-auto hover:bg-black/90 transition">
-          <button
-            onClick={onExit}
-            className="p-1 rounded-full hover:bg-white/20 transition text-white/90 hover:text-white"
-            title="Back to Lobby"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <span className="text-xs font-semibold max-w-[130px] sm:max-w-xs truncate text-neutral-200">
-            {media.title}
-          </span>
-        </div>
-
-        {/* Action Controls: Play/Pause, Mute */}
-        <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-2xl pointer-events-auto hover:bg-black/90 transition">
-          {/* Play / Pause button */}
-          <button
-            onClick={togglePlay}
-            className="p-2 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition shadow-sm"
-            title={isPlaying ? 'Pause' : 'Play'}
-          >
-            {isPlaying ? (
-              <Pause className="w-4 h-4 fill-black" />
-            ) : (
-              <Play className="w-4 h-4 fill-black ml-0.5" />
-            )}
-          </button>
-
-          {/* Mute / Unmute video button */}
-          <button
-            onClick={toggleVideoMute}
-            className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition"
-            title={videoMuted ? 'Unmute video' : 'Mute video'}
-          >
-            {videoMuted ? (
-              <VolumeX className="w-4 h-4 text-rose-400" />
-            ) : (
-              <Volume2 className="w-4 h-4 text-neutral-200" />
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Floating Chat & Quick Reaction Overlay */}
-      <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 pointer-events-none">
-        <FloatingChat
-          messages={messages}
-          emojis={emojis}
-          onSendMessage={onSendMessage}
-          onSendEmoji={onSendEmoji}
-          mode="overlay"
-        />
-      </div>
     </div>
   );
 }

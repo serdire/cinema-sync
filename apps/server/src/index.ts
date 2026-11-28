@@ -161,6 +161,19 @@ io.on('connection', (socket) => {
     const room = store.getOrCreateRoom(roomId);
     currentRoomId = room.roomId;
 
+    // Disconnect old socket(s) for the same user name to prevent zombie background audio tabs
+    const existingSameUser = room.users.filter((u) => u.name === userName);
+    for (const oldUser of existingSameUser) {
+      if (oldUser.id !== socket.id) {
+        const oldSocket = io.sockets.sockets.get(oldUser.id);
+        if (oldSocket) {
+          oldSocket.emit('room:session_replaced', { message: 'Session moved to a new tab.' });
+          oldSocket.leave(room.roomId);
+          oldSocket.disconnect(true);
+        }
+      }
+    }
+
     currentUser = {
       id: socket.id,
       name: userName,
@@ -170,7 +183,8 @@ io.on('connection', (socket) => {
       muted: false,
     };
 
-    room.users = room.users.filter((u) => u.id !== socket.id);
+    // Ensure unique users by name and socket ID
+    room.users = room.users.filter((u) => u.name !== userName && u.id !== socket.id);
     room.users.push(currentUser);
 
     socket.join(room.roomId);

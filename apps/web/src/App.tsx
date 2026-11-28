@@ -282,6 +282,12 @@ export function App() {
       socket.disconnect();
     });
 
+    socket.on('room:session_replaced', () => {
+      // Disconnect duplicate session to kill ghost audio
+      setRoom((prev) => (prev ? { ...prev, activeMedia: null } : null));
+      socket.disconnect();
+    });
+
     socket.on('room:state', (nextRoom: RoomState) => {
       setRoom(nextRoom);
       setMessages(nextRoom.recentMessages || []);

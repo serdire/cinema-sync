@@ -1,115 +1,62 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { MessageSquare, Send, X } from 'lucide-react';
-import type { ChatMessage, EmojiBurst } from '@cinema-sync/shared';
+import type { ChatMessage, EmojiBurst, RoomUser } from '@cinema-sync/shared';
 
-const QUICK_EMOJIS = ['❤️', '😂', '🔥', '😮', '👏', '🍿'];
+export const QUICK_EMOJIS = ['❤️', '😂', '🔥', '😮', '👏', '🍿'];
 
 interface FloatingChatProps {
   messages: ChatMessage[];
   emojis: EmojiBurst[];
+  users: RoomUser[];
   onSendMessage: (text: string) => void;
   onSendEmoji: (emoji: string) => void;
-  mode: 'overlay' | 'stacked';
+  onClose: () => void;
+}
+
+function formatMessageTime(ts: number): string {
+  try {
+    const d = new Date(ts);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
 }
 
 export function FloatingChat({
   messages,
   emojis,
+  users,
   onSendMessage,
   onSendEmoji,
-  mode,
+  onClose,
 }: FloatingChatProps) {
   const [draft, setDraft] = useState('');
-  const [isOpen, setIsOpen] = useState(true);
-  const [hasUnread, setHasUnread] = useState(false);
-  const prevMsgCountRef = useRef(messages.length);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-    if (!isOpen && messages.length > prevMsgCountRef.current) {
-      setHasUnread(true);
-    }
-    prevMsgCountRef.current = messages.length;
-  }, [messages, isOpen]);
+  }, [messages]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    onSendMessage(draft);
+    onSendMessage(draft.trim());
     setDraft('');
   };
 
-  const toggleOpen = () => {
-    setIsOpen(!isOpen);
-    if (!isOpen) setHasUnread(false);
-  };
-
-  if (mode === 'stacked') {
-    return (
-      <div className="flex flex-col flex-1 min-h-0 bg-[#141414] border-t border-white/10">
-        <div className="flex items-center justify-between px-4 py-2 border-b border-white/10">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-            Room Chat
-          </span>
-          <div className="flex items-center gap-1.5">
-            {QUICK_EMOJIS.map((emo) => (
-              <button
-                key={emo}
-                type="button"
-                onClick={() => onSendEmoji(emo)}
-                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 active:scale-95 flex items-center justify-center text-base transition"
-              >
-                {emo}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5">
-          {messages.length === 0 ? (
-            <p className="text-xs text-neutral-500 text-center mt-6">
-              Say something or tap a reaction while watching together.
-            </p>
-          ) : (
-            messages.map((m) => (
-              <div key={m.id} className="text-sm leading-snug">
-                <span className="font-semibold text-white mr-1.5">{m.userName}</span>
-                <span className="text-neutral-300">{m.text}</span>
-              </div>
-            ))
-          )}
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-3 border-t border-white/10 flex items-center gap-2">
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Message the room..."
-            className="flex-1 bg-white/10 text-sm text-white placeholder-neutral-400 rounded-full px-4 py-2.5 outline-none focus:ring-1 focus:ring-[#E50914]"
-          />
-          <button
-            type="submit"
-            className="w-10 h-10 rounded-full bg-[#E50914] hover:bg-[#f40612] flex items-center justify-center text-white transition"
-          >
-            <Send className="w-4 h-4" />
-          </button>
-        </form>
-      </div>
-    );
-  }
+  const partnerNames = users.length > 0 ? users.map((u) => u.name).join(' & ') : 'Brad & Chai ❤️';
 
   return (
     <>
-      {/* Fullscreen Floating Emoji Burst Layer */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-40">
+      {/* Fullscreen Floating Emoji Reaction Burst Layer */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-50">
         {emojis.map((b, i) => (
           <div
             key={b.id}
             style={{
-              right: `${24 + ((i * 47) % 220)}px`,
+              right: `${40 + ((i * 43) % 260)}px`,
               bottom: '90px',
             }}
             className="animate-emoji-float absolute flex flex-col items-center"
@@ -119,81 +66,89 @@ export function FloatingChat({
         ))}
       </div>
 
-      {/* Floating Chat Panel & Reaction Bar */}
-      <div className="pointer-events-none relative w-80 max-w-[calc(100vw-32px)] flex flex-col items-end">
-        {/* Chat message bubbles (visible when open) */}
-        {isOpen && (
-          <div
-            ref={listRef}
-            className="w-full max-h-48 overflow-y-auto no-scrollbar flex flex-col gap-1.5 mb-2 px-1 pointer-events-auto"
-          >
-            {messages.slice(-7).map((m) => (
-              <div
-                key={m.id}
-                className="self-end max-w-[90%] rounded-2xl bg-black/60 backdrop-blur-md border border-white/10 px-3.5 py-1.5 text-xs text-white shadow-lg animate-fadeIn"
-              >
-                <span className="font-semibold text-rose-300 mr-1.5">{m.userName}</span>
-                <span className="text-neutral-200">{m.text}</span>
-              </div>
-            ))}
+      {/* JioHotstar Style Right Sidebar Panel */}
+      <div className="w-full h-full bg-[#121212]/95 backdrop-blur-2xl border-l border-white/10 flex flex-col text-white shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-black/40">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400">
+              <MessageSquare className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <h3 className="text-xs font-bold tracking-tight text-white flex items-center gap-1.5">
+                Watch Party Chat
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              </h3>
+              <p className="text-[10px] text-neutral-400 truncate max-w-[170px]">{partnerNames}</p>
+            </div>
           </div>
-        )}
 
-        {/* Input box (visible when open) */}
-        {isOpen && (
-          <div className="pointer-events-auto w-full mb-2 animate-fadeIn">
-            <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
-              <input
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Whisper something..."
-                className="flex-1 bg-black/70 hover:bg-black/85 focus:bg-black/90 backdrop-blur-md border border-white/15 text-xs text-white placeholder-white/50 rounded-full px-3.5 py-2 outline-none focus:border-rose-500/60 transition shadow-lg"
-              />
-              <button
-                type="submit"
-                className="w-8 h-8 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center text-white transition active:scale-95 shadow-md flex-shrink-0"
-                title="Send"
-              >
-                <Send className="w-3.5 h-3.5" />
-              </button>
-            </form>
-          </div>
-        )}
-
-        {/* Quick Reaction Bar & Chat Toggle Button */}
-        <div className="pointer-events-auto flex items-center gap-1 bg-black/75 backdrop-blur-md border border-white/15 px-2 py-1 rounded-full shadow-2xl">
-          {/* Chat toggle button */}
           <button
             type="button"
-            onClick={toggleOpen}
-            className={`relative p-1.5 rounded-full transition active:scale-90 ${
-              isOpen
-                ? 'bg-white/20 text-white'
-                : 'bg-white/10 hover:bg-white/20 text-neutral-300 hover:text-white'
-            }`}
-            title={isOpen ? 'Hide chat' : 'Open chat'}
+            onClick={onClose}
+            className="p-1.5 rounded-full text-neutral-400 hover:text-white hover:bg-white/10 transition active:scale-95"
+            title="Close Chat"
           >
-            {isOpen ? <X className="w-3.5 h-3.5" /> : <MessageSquare className="w-3.5 h-3.5" />}
-            {hasUnread && !isOpen && (
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-black animate-pulse" />
-            )}
+            <X className="w-4 h-4" />
           </button>
+        </div>
 
-          <div className="w-px h-3.5 bg-white/20 mx-0.5" />
+        {/* Message Stream */}
+        <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3 no-scrollbar">
+          {messages.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center px-4 text-neutral-500">
+              <span className="text-2xl mb-1.5">🍿</span>
+              <p className="text-xs font-medium text-neutral-400">Movie night chat is ready</p>
+              <p className="text-[11px] text-neutral-600 mt-0.5">
+                Type a message or tap an emoji to react while watching.
+              </p>
+            </div>
+          ) : (
+            messages.map((m) => (
+              <div key={m.id} className="flex flex-col gap-0.5 animate-fadeIn">
+                <div className="flex items-baseline justify-between px-1">
+                  <span className="text-[11px] font-semibold text-rose-300">{m.userName}</span>
+                  <span className="text-[9px] text-neutral-500">{formatMessageTime(m.timestamp)}</span>
+                </div>
+                <div className="rounded-2xl bg-white/[0.07] border border-white/10 px-3.5 py-2 text-xs text-neutral-200 leading-relaxed shadow-sm">
+                  {m.text}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
 
-          {/* Emojis */}
+        {/* Quick Reaction Row */}
+        <div className="px-3 py-1.5 border-t border-white/10 bg-black/30 flex items-center justify-between">
           {QUICK_EMOJIS.map((emo) => (
             <button
               key={emo}
               type="button"
               onClick={() => onSendEmoji(emo)}
-              className="w-7 h-7 rounded-full hover:bg-white/20 active:scale-90 flex items-center justify-center text-sm transition"
+              className="w-8 h-8 rounded-full hover:bg-white/15 active:scale-90 flex items-center justify-center text-sm transition"
               title={`React ${emo}`}
             >
               {emo}
             </button>
           ))}
         </div>
+
+        {/* Input Form */}
+        <form onSubmit={handleSubmit} className="p-3 border-t border-white/10 bg-black/50 flex items-center gap-2">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Send a message..."
+            className="flex-1 bg-white/[0.08] hover:bg-white/[0.12] focus:bg-white/[0.15] border border-white/15 rounded-full px-3.5 py-2 text-xs text-white placeholder-neutral-400 outline-none focus:border-rose-500/50 transition shadow-inner"
+          />
+          <button
+            type="submit"
+            className="w-8 h-8 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 flex items-center justify-center text-white transition shadow-md flex-shrink-0"
+            title="Send"
+          >
+            <Send className="w-3.5 h-3.5" />
+          </button>
+        </form>
       </div>
     </>
   );
