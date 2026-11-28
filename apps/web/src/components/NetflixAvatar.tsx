@@ -37,18 +37,19 @@ export const NetflixAvatar: React.FC<NetflixAvatarProps> = ({
         }`}
       >
         {isChai ? (
-          /* CHAI'S CUSTOM NETFLIX AVATAR (Crimson / Ruby / Blush) */
+          /* CHAI'S CUSTOM NETFLIX AVATAR (Crimson Pink / Ruby / Rosy Blush) */
           <svg viewBox="0 0 100 100" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <linearGradient id="chaiBg" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#E50914" />
-                <stop offset="65%" stopColor="#b81d24" />
-                <stop offset="100%" stopColor="#5c060a" />
+                <stop offset="0%" stopColor="#FF2D78" />
+                <stop offset="50%" stopColor="#E50974" />
+                <stop offset="80%" stopColor="#D81B60" />
+                <stop offset="100%" stopColor="#7F0B43" />
               </linearGradient>
               <linearGradient id="chaiSleepBg" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#960b12" />
-                <stop offset="65%" stopColor="#660a0f" />
-                <stop offset="100%" stopColor="#2e0507" />
+                <stop offset="0%" stopColor="#8B1245" />
+                <stop offset="60%" stopColor="#5E0B2E" />
+                <stop offset="100%" stopColor="#2D0416" />
               </linearGradient>
             </defs>
 
@@ -56,8 +57,8 @@ export const NetflixAvatar: React.FC<NetflixAvatarProps> = ({
             <rect width="100" height="100" fill={isOnline ? 'url(#chaiBg)' : 'url(#chaiSleepBg)'} />
 
             {/* Rosy Blush Cheeks */}
-            <circle cx="24" cy="54" r="8" fill="#ff7da7" opacity={isOnline ? '0.7' : '0.45'} />
-            <circle cx="76" cy="54" r="8" fill="#ff7da7" opacity={isOnline ? '0.7' : '0.45'} />
+            <circle cx="24" cy="54" r="8" fill="#FFAEC9" opacity={isOnline ? '0.8' : '0.45'} />
+            <circle cx="76" cy="54" r="8" fill="#FFAEC9" opacity={isOnline ? '0.8' : '0.45'} />
 
             {isOnline ? (
               /* ONLINE / AWAKE MOOD */
