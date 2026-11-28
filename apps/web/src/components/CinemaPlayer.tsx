@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
   ArrowLeft,
+  Maximize,
   MessageSquare,
+  Minimize,
   Pause,
   Play,
   Volume2,
@@ -11,6 +13,7 @@ import {
 import type { Socket } from 'socket.io-client';
 import type { ChatMessage, EmojiBurst, MediaItem, PlaybackState, RoomUser } from '@cinema-sync/shared';
 import { FloatingChat, QUICK_EMOJIS } from './FloatingChat';
+import { VoicePill } from './VoicePill';
 
 declare global {
   interface Window {
@@ -41,6 +44,7 @@ interface YTPlayerInstance {
   getDuration: () => number;
   mute: () => void;
   unMute: () => void;
+  setVolume?: (volume: number) => void;
   destroy: () => void;
 }
 
@@ -52,8 +56,12 @@ interface CinemaPlayerProps {
   users: RoomUser[];
   messages: ChatMessage[];
   emojis: EmojiBurst[];
+  currentUser?: string;
   inVoice: boolean;
   muted: boolean;
+  speakerMuted?: boolean;
+  isSpeaking?: boolean;
+  isPeerSpeaking?: boolean;
   voiceError: string | null;
   onExit: () => void;
   onSendMessage: (text: string) => void;
@@ -61,6 +69,8 @@ interface CinemaPlayerProps {
   onJoinVoice: () => void;
   onLeaveVoice: () => void;
   onToggleMute: () => void;
+  onSetMutedState?: (muted: boolean) => void;
+  onToggleSpeakerMute?: () => void;
 }
 
 function fmt(sec: number): string {
@@ -80,15 +90,21 @@ export function CinemaPlayer({
   users,
   messages,
   emojis,
-  inVoice: _inVoice,
-  muted: _muted,
-  voiceError: _voiceError,
+  currentUser,
+  inVoice,
+  muted,
+  speakerMuted = false,
+  isSpeaking = false,
+  isPeerSpeaking = false,
+  voiceError,
   onExit,
   onSendMessage,
   onSendEmoji,
-  onJoinVoice: _onJoinVoice,
-  onLeaveVoice: _onLeaveVoice,
-  onToggleMute: _onToggleMute,
+  onJoinVoice,
+  onLeaveVoice,
+  onToggleMute,
+  onSetMutedState,
+  onToggleSpeakerMute,
 }: CinemaPlayerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -101,7 +117,52 @@ export function CinemaPlayer({
   const [currentTime, setCurrentTime] = useState(playback.currentTime);
   const [_duration, setDuration] = useState(media.durationSec || 0);
   const [videoMuted, setVideoMuted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    document.addEventListener('webkitfullscreenchange', handleFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      document.removeEventListener('webkitfullscreenchange', handleFsChange);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        if (containerRef.current?.requestFullscreen) {
+          await containerRef.current.requestFullscreen();
+        } else if ((containerRef.current as unknown as { webkitRequestFullscreen: () => Promise<void> })?.webkitRequestFullscreen) {
+          await (containerRef.current as unknown as { webkitRequestFullscreen: () => Promise<void> }).webkitRequestFullscreen();
+        }
+        try {
+          const screenOrient = (window.screen as unknown as { orientation?: { lock: (mode: string) => Promise<void> } })?.orientation;
+          if (screenOrient && typeof screenOrient.lock === 'function') {
+            await screenOrient.lock('landscape');
+          }
+        } catch {
+          // mobile landscape lock fallback
+        }
+      } else {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if ((document as unknown as { webkitExitFullscreen: () => Promise<void> })?.webkitExitFullscreen) {
+          await (document as unknown as { webkitExitFullscreen: () => Promise<void> }).webkitExitFullscreen();
+        }
+        try {
+          const screenOrient = (window.screen as unknown as { orientation?: { unlock: () => void } })?.orientation;
+          if (screenOrient && typeof screenOrient.unlock === 'function') {
+            screenOrient.unlock();
+          }
+        } catch {}
+      }
+    } catch {}
+  };
 
   // JioHotstar sidebar chat state
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -490,33 +551,50 @@ export function CinemaPlayer({
     const nextMute = !videoMuted;
     setVideoMuted(nextMute);
 
-    if (media.sourceType === 'youtube') {
-      try {
-        if (nextMute) {
-          ytPlayerRef.current?.mute();
-        } else {
-          ytPlayerRef.current?.unMute();
-        }
-      } catch {
-        // fallback to postMessage
-      }
-      postToYouTube(nextMute ? 'mute' : 'unMute');
-    } else if (media.sourceType === 'vidcore') {
-      const act = nextMute ? 'mute' : 'unmute';
-      postToVidCore({ command: act });
-      postToVidCore({ action: act });
-      postToVidCore({ type: act });
-      postToVidCore({ event: act });
-      postToVidCore({ command: 'setVolume', volume: nextMute ? 0 : 100 });
-      postToVidCore({ action: 'setVolume', volume: nextMute ? 0 : 100 });
-      postToVidCore({ type: 'setVolume', value: nextMute ? 0 : 1 });
-      postToVidCore({ method: 'setVolume', value: nextMute ? 0 : 1 });
-      postToVidCore({ event: 'command', func: nextMute ? 'mute' : 'unMute', args: [] });
-    } else if (videoRef.current) {
+    // 1. Native HTML5 Video
+    if (videoRef.current) {
       videoRef.current.muted = nextMute;
+      videoRef.current.volume = nextMute ? 0 : 1;
     }
 
-    flashNotice(nextMute ? 'Sound muted' : 'Sound unmuted');
+    // 2. YouTube API
+    try {
+      if (nextMute) {
+        ytPlayerRef.current?.mute?.();
+        ytPlayerRef.current?.setVolume?.(0);
+      } else {
+        ytPlayerRef.current?.unMute?.();
+        ytPlayerRef.current?.setVolume?.(100);
+      }
+    } catch {}
+
+    // 3. PostMessage broadcast to all embedded iframes (YouTube, VidCore, custom embeds)
+    const iframes = Array.from(document.querySelectorAll('iframe'));
+    iframes.forEach((ifr) => {
+      try {
+        // YouTube API protocol
+        ifr.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: nextMute ? 'mute' : 'unMute', args: [] }),
+          '*'
+        );
+        ifr.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'setVolume', args: [nextMute ? 0 : 100] }),
+          '*'
+        );
+        // VidCore and standard player protocols
+        const act = nextMute ? 'mute' : 'unmute';
+        ifr.contentWindow?.postMessage({ command: act }, '*');
+        ifr.contentWindow?.postMessage({ action: act }, '*');
+        ifr.contentWindow?.postMessage({ type: act }, '*');
+        ifr.contentWindow?.postMessage({ event: act }, '*');
+        ifr.contentWindow?.postMessage({ command: 'setVolume', volume: nextMute ? 0 : 100 }, '*');
+        ifr.contentWindow?.postMessage({ action: 'setVolume', volume: nextMute ? 0 : 100 }, '*');
+        ifr.contentWindow?.postMessage({ type: 'setVolume', value: nextMute ? 0 : 1 }, '*');
+        ifr.contentWindow?.postMessage({ method: 'setVolume', value: nextMute ? 0 : 1 }, '*');
+      } catch {}
+    });
+
+    flashNotice(nextMute ? 'Sound muted 🔇' : 'Sound unmuted 🔊');
   };
 
   return (
@@ -540,6 +618,7 @@ export function CinemaPlayer({
           ) : (
             <video
               ref={videoRef}
+              muted={videoMuted}
               controls
               playsInline
               crossOrigin="anonymous"
@@ -555,10 +634,10 @@ export function CinemaPlayer({
           </div>
         )}
 
-        {/* Floating Top Bar: Back, Title, Play/Pause, Mute, Chat Toggle */}
-        <div className="absolute top-4 inset-x-4 sm:inset-x-6 z-30 flex items-center justify-between pointer-events-none">
+        {/* Floating Top Bar: Back, Title, Play/Pause, Mute, Fullscreen, BGMI Walkie-Talkie, Chat Toggle */}
+        <div className="absolute top-3 sm:top-4 inset-x-3 sm:inset-x-6 z-30 flex items-center justify-between gap-2 pointer-events-none">
           {/* Back button & Title */}
-          <div className="flex items-center gap-2.5 bg-black/80 backdrop-blur-md border border-white/15 px-3.5 py-1.5 rounded-full shadow-xl pointer-events-auto hover:bg-black/90 transition">
+          <div className="flex items-center gap-2 bg-black/85 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-xl pointer-events-auto hover:bg-black/95 transition shrink-0">
             <button
               onClick={onExit}
               className="p-1 rounded-full hover:bg-white/20 transition text-white/90 hover:text-white"
@@ -566,45 +645,78 @@ export function CinemaPlayer({
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <span className="text-xs font-semibold max-w-[120px] sm:max-w-xs truncate text-neutral-200">
+            <span className="text-xs font-semibold max-w-[90px] xs:max-w-[130px] sm:max-w-xs truncate text-neutral-200">
               {media.title}
             </span>
           </div>
 
-          {/* Action Controls: Play/Pause, Mute, Chat Button */}
-          <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-2xl pointer-events-auto hover:bg-black/90 transition">
+          {/* Action Controls: Play/Pause, Mute, Fullscreen, BGMI Walkie-Talkie, Chat Button */}
+          <div className="flex items-center gap-1.5 sm:gap-2 bg-black/85 backdrop-blur-md border border-white/15 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full shadow-2xl pointer-events-auto hover:bg-black/95 transition shrink-0">
             {/* Play / Pause button */}
             <button
               onClick={togglePlay}
-              className="p-2 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition shadow-sm"
+              className="p-1.5 sm:p-2 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition shadow-sm"
               title={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (
-                <Pause className="w-4 h-4 fill-black" />
+                <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-black" />
               ) : (
-                <Play className="w-4 h-4 fill-black ml-0.5" />
+                <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-black ml-0.5" />
               )}
             </button>
 
-            {/* Mute / Unmute video button */}
+            {/* Mute / Unmute video sound button */}
             <button
               onClick={toggleVideoMute}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition"
-              title={videoMuted ? 'Unmute video' : 'Mute video'}
+              className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition"
+              title={videoMuted ? 'Unmute video sound' : 'Mute video sound'}
             >
               {videoMuted ? (
-                <VolumeX className="w-4 h-4 text-[#E50914]" />
+                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#E50914]" />
               ) : (
-                <Volume2 className="w-4 h-4 text-neutral-200" />
+                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-200" />
               )}
             </button>
 
-            <div className="w-px h-4 bg-white/20 mx-0.5" />
+            {/* Fullscreen / Phone Landscape Mode */}
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition"
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen / Phone Horizontal Mode'}
+            >
+              {isFullscreen ? (
+                <Minimize className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-200" />
+              ) : (
+                <Maximize className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-200" />
+              )}
+            </button>
+
+            <div className="w-px h-3.5 sm:h-4 bg-white/20 mx-0.5 hidden xs:block" />
+
+            {/* BGMI Walkie-Talkie Call Pill */}
+            <VoicePill
+              users={users}
+              inVoice={inVoice}
+              muted={muted}
+              speakerMuted={speakerMuted}
+              isSpeaking={isSpeaking}
+              isPeerSpeaking={isPeerSpeaking}
+              voiceError={voiceError}
+              onJoinVoice={onJoinVoice}
+              onLeaveVoice={onLeaveVoice}
+              onToggleMute={onToggleMute}
+              onSetMutedState={onSetMutedState}
+              onToggleSpeakerMute={onToggleSpeakerMute}
+              compact={true}
+            />
+
+            <div className="w-px h-3.5 sm:h-4 bg-white/20 mx-0.5" />
 
             {/* JioHotstar Chat Toggle Button */}
             <button
               onClick={handleToggleChat}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 relative ${
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-semibold transition active:scale-95 relative ${
                 isChatOpen
                   ? 'bg-[#E50914] text-white shadow-md'
                   : 'bg-white/10 hover:bg-white/20 text-neutral-200'
@@ -622,7 +734,7 @@ export function CinemaPlayer({
 
         {/* Minimal Floating Reaction Bar in bottom-right (only when Chat Sidebar is closed) */}
         {!isChatOpen && (
-          <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 pointer-events-auto flex items-center gap-1 bg-black/75 backdrop-blur-md border border-white/15 px-2.5 py-1 rounded-full shadow-2xl animate-fadeIn">
+          <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 pointer-events-auto flex items-center gap-1 bg-black/80 backdrop-blur-md border border-white/15 px-2.5 py-1 rounded-full shadow-2xl animate-fadeIn">
             {QUICK_EMOJIS.map((emo) => (
               <button
                 key={emo}
@@ -650,17 +762,26 @@ export function CinemaPlayer({
         )}
       </div>
 
-      {/* JioHotstar Style Dedicated Right-Hand Chat Sidebar */}
+      {/* JioHotstar Style Dedicated Right-Hand Chat Sidebar & Mobile Drawer (Never squishes video!) */}
       {isChatOpen && (
-        <div className="w-80 sm:w-88 h-full flex-shrink-0 z-40 transition-all duration-300 animate-fadeIn">
-          <FloatingChat
-            messages={messages}
-            emojis={emojis}
-            users={users}
-            onSendMessage={onSendMessage}
-            onSendEmoji={onSendEmoji}
-            onClose={() => setIsChatOpen(false)}
+        <div className="fixed inset-y-0 right-0 z-50 flex justify-end md:static md:w-80 md:flex-shrink-0 animate-fadeIn">
+          {/* Mobile backdrop overlay - tap outside to dismiss chat */}
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs md:hidden"
+            onClick={() => setIsChatOpen(false)}
           />
+          {/* Chat Drawer content */}
+          <div className="relative w-full max-w-[340px] md:max-w-none md:w-80 h-full z-10 shadow-2xl">
+            <FloatingChat
+              currentUser={currentUser}
+              messages={messages}
+              emojis={emojis}
+              users={users}
+              onSendMessage={onSendMessage}
+              onSendEmoji={onSendEmoji}
+              onClose={() => setIsChatOpen(false)}
+            />
+          </div>
         </div>
       )}
     </div>

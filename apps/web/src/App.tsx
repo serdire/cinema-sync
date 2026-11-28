@@ -481,8 +481,12 @@ export function App() {
         users={room.users}
         messages={messages}
         emojis={emojis}
+        currentUser={authInfo?.userName || 'Brad'}
         inVoice={voice.inVoice}
         muted={voice.muted}
+        speakerMuted={voice.speakerMuted}
+        isSpeaking={voice.isSpeaking}
+        isPeerSpeaking={voice.isPeerSpeaking}
         voiceError={voice.voiceError}
         onExit={() => socketInstance.emit('media:close')}
         onSendMessage={(text) => socketInstance.emit('chat:send', { roomId: room.roomId, text })}
@@ -490,6 +494,8 @@ export function App() {
         onJoinVoice={voice.joinVoice}
         onLeaveVoice={voice.leaveVoice}
         onToggleMute={voice.toggleMute}
+        onSetMutedState={voice.setMutedState}
+        onToggleSpeakerMute={voice.toggleSpeakerMute}
       />
     );
   }
@@ -501,6 +507,9 @@ export function App() {
       onLogout={handleLogout}
       inVoice={voice.inVoice}
       muted={voice.muted}
+      speakerMuted={voice.speakerMuted}
+      isSpeaking={voice.isSpeaking}
+      isPeerSpeaking={voice.isPeerSpeaking}
       voiceError={voice.voiceError}
       onPlayMedia={(url, title, posterUrl) =>
         socketInstance.emit('media:load', { roomId: room.roomId, url, title, posterUrl })
@@ -520,6 +529,8 @@ export function App() {
       onJoinVoice={voice.joinVoice}
       onLeaveVoice={voice.leaveVoice}
       onToggleMute={voice.toggleMute}
+      onSetMutedState={voice.setMutedState}
+      onToggleSpeakerMute={voice.toggleSpeakerMute}
     />
   );
 }

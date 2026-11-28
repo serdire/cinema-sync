@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Film, Link2, LogOut, Play, Plus, Trash2 } from 'lucide-react';
 import type { MediaItem, RoomState } from '@cinema-sync/shared';
 import { NetflixAvatar } from './NetflixAvatar';
+import { VoicePill } from './VoicePill';
 
 interface LobbyProps {
   room: RoomState;
@@ -9,12 +10,17 @@ interface LobbyProps {
   onLogout: () => void;
   inVoice: boolean;
   muted: boolean;
+  speakerMuted?: boolean;
+  isSpeaking?: boolean;
+  isPeerSpeaking?: boolean;
   voiceError: string | null;
   onPlayMedia: (url: string, title?: string, posterUrl?: string) => void;
   onDeleteMedia?: (mediaId: string) => void;
   onJoinVoice: () => void;
   onLeaveVoice: () => void;
   onToggleMute: () => void;
+  onSetMutedState?: (muted: boolean) => void;
+  onToggleSpeakerMute?: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -36,14 +42,19 @@ export function Lobby({
   room,
   currentUser,
   onLogout,
-  inVoice: _inVoice,
-  muted: _muted,
-  voiceError: _voiceError,
+  inVoice,
+  muted,
+  speakerMuted = false,
+  isSpeaking = false,
+  isPeerSpeaking = false,
+  voiceError,
   onPlayMedia,
   onDeleteMedia,
-  onJoinVoice: _onJoinVoice,
-  onLeaveVoice: _onLeaveVoice,
-  onToggleMute: _onToggleMute,
+  onJoinVoice,
+  onLeaveVoice,
+  onToggleMute,
+  onSetMutedState,
+  onToggleSpeakerMute,
 }: LobbyProps) {
   const [urlInput, setUrlInput] = useState('');
   const [titleInput, setTitleInput] = useState('');
@@ -81,7 +92,7 @@ export function Lobby({
           </span>
         </div>
 
-        {/* Right: Partner Online Status + Avatar (with Exit inside) */}
+        {/* Right: Partner Online Status + BGMI Walkie-Talkie + Avatar (with Exit inside) */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 relative">
           {/* Partner online status indicator with Netflix Avatar & Sleep Animation */}
           <div className="flex items-center gap-2 bg-black/70 backdrop-blur-md px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full border border-white/10 text-[11px] sm:text-xs shadow-lg whitespace-nowrap">
@@ -95,6 +106,23 @@ export function Lobby({
               {partnerName} is {isPartnerOnline ? 'online 🍿' : 'sleeping... 🌙'}
             </span>
           </div>
+
+          {/* BGMI Walkie-Talkie Call Pill */}
+          <VoicePill
+            users={room.users.filter((u) => u.name !== currentUser)}
+            inVoice={inVoice}
+            muted={muted}
+            speakerMuted={speakerMuted}
+            isSpeaking={isSpeaking}
+            isPeerSpeaking={isPeerSpeaking}
+            voiceError={voiceError}
+            onJoinVoice={onJoinVoice}
+            onLeaveVoice={onLeaveVoice}
+            onToggleMute={onToggleMute}
+            onSetMutedState={onSetMutedState}
+            onToggleSpeakerMute={onToggleSpeakerMute}
+            compact={true}
+          />
 
           {/* Avatar Profile Button (Click for Profile & Exit) */}
           <button

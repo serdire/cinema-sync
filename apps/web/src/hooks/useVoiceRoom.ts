@@ -16,11 +16,17 @@ interface UseVoiceRoomOptions {
 export function useVoiceRoom({ socket, roomId }: UseVoiceRoomOptions) {
   const [inVoice, setInVoice] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isPeerSpeaking, setIsPeerSpeaking] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const localStreamRef = useRef<MediaStream | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const peerAnalyserRef = useRef<AnalyserNode | null>(null);
 
   const cleanupPeer = useCallback((peerId: string) => {
     const pc = peersRef.current.get(peerId);
@@ -64,16 +70,27 @@ export function useVoiceRoom({ socket, roomId }: UseVoiceRoomOptions) {
           audio = document.createElement('audio');
           audio.autoplay = true;
           audio.setAttribute('playsinline', 'true');
+          audio.muted = speakerMuted;
           document.body.appendChild(audio);
           audioElsRef.current.set(peerId, audio);
         }
         audio.srcObject = event.streams[0];
+
+        try {
+          if (audioContextRef.current && event.streams[0]) {
+            const peerSrc = audioContextRef.current.createMediaStreamSource(event.streams[0]);
+            const peerAnalyser = audioContextRef.current.createAnalyser();
+            peerAnalyser.fftSize = 256;
+            peerSrc.connect(peerAnalyser);
+            peerAnalyserRef.current = peerAnalyser;
+          }
+        } catch {}
       };
 
       peersRef.current.set(peerId, pc);
       return pc;
     },
-    [cleanupPeer, roomId, socket]
+    [cleanupPeer, roomId, socket, speakerMuted]
   );
 
   const joinVoice = useCallback(async () => {
@@ -89,6 +106,20 @@ export function useVoiceRoom({ socket, roomId }: UseVoiceRoomOptions) {
         video: false,
       });
       localStreamRef.current = stream;
+
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioContextRef.current = ctx;
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          analyserRef.current = analyser;
+        }
+      } catch {}
+
       setInVoice(true);
       setMuted(false);
       socket.emit('voice:state', { inVoice: true, muted: false });
@@ -100,9 +131,17 @@ export function useVoiceRoom({ socket, roomId }: UseVoiceRoomOptions) {
   const leaveVoice = useCallback(() => {
     localStreamRef.current?.getTracks().forEach((t) => t.stop());
     localStreamRef.current = null;
+    try {
+      audioContextRef.current?.close();
+    } catch {}
+    audioContextRef.current = null;
+    analyserRef.current = null;
+    peerAnalyserRef.current = null;
     Array.from(peersRef.current.keys()).forEach(cleanupPeer);
     setInVoice(false);
     setMuted(false);
+    setIsSpeaking(false);
+    setIsPeerSpeaking(false);
     socket?.emit('voice:state', { inVoice: false, muted: false });
   }, [cleanupPeer, socket]);
 
@@ -113,8 +152,60 @@ export function useVoiceRoom({ socket, roomId }: UseVoiceRoomOptions) {
       t.enabled = !nextMuted;
     });
     setMuted(nextMuted);
+    if (nextMuted) setIsSpeaking(false);
     socket?.emit('voice:state', { inVoice: true, muted: nextMuted });
   }, [inVoice, muted, socket]);
+
+  const setMutedState = useCallback(
+    (nextMuted: boolean) => {
+      if (!localStreamRef.current || !inVoice) return;
+      localStreamRef.current.getAudioTracks().forEach((t) => {
+        t.enabled = !nextMuted;
+      });
+      setMuted(nextMuted);
+      if (nextMuted) setIsSpeaking(false);
+      socket?.emit('voice:state', { inVoice: true, muted: nextMuted });
+    },
+    [inVoice, socket]
+  );
+
+  const toggleSpeakerMute = useCallback(() => {
+    const next = !speakerMuted;
+    setSpeakerMuted(next);
+    audioElsRef.current.forEach((el) => {
+      el.muted = next;
+    });
+  }, [speakerMuted]);
+
+  // Audio level monitoring loop for BGMI-style speaking pulse
+  useEffect(() => {
+    if (!inVoice) return;
+    const interval = window.setInterval(() => {
+      // Local mic level
+      if (analyserRef.current && !muted) {
+        const data = new Uint8Array(analyserRef.current.frequencyBinCount);
+        analyserRef.current.getByteFrequencyData(data);
+        const sum = data.reduce((a, b) => a + b, 0);
+        const avg = sum / (data.length || 1);
+        setIsSpeaking(avg > 14);
+      } else {
+        setIsSpeaking(false);
+      }
+
+      // Peer mic level
+      if (peerAnalyserRef.current && !speakerMuted) {
+        const pdata = new Uint8Array(peerAnalyserRef.current.frequencyBinCount);
+        peerAnalyserRef.current.getByteFrequencyData(pdata);
+        const psum = pdata.reduce((a, b) => a + b, 0);
+        const pavg = psum / (pdata.length || 1);
+        setIsPeerSpeaking(pavg > 14);
+      } else {
+        setIsPeerSpeaking(false);
+      }
+    }, 150);
+
+    return () => window.clearInterval(interval);
+  }, [inVoice, muted, speakerMuted]);
 
   useEffect(() => {
     if (!socket) return;
@@ -186,5 +277,17 @@ export function useVoiceRoom({ socket, roomId }: UseVoiceRoomOptions) {
     };
   }, [cleanupPeer]);
 
-  return { inVoice, muted, voiceError, joinVoice, leaveVoice, toggleMute };
+  return {
+    inVoice,
+    muted,
+    speakerMuted,
+    isSpeaking,
+    isPeerSpeaking,
+    voiceError,
+    joinVoice,
+    leaveVoice,
+    toggleMute,
+    setMutedState,
+    toggleSpeakerMute,
+  };
 }
