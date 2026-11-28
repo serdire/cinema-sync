@@ -1,0 +1,17 @@
+{
+  "short_name": "Cinema Sync",
+  "name": "Cinema Sync — Watch Together",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "192x192 512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#141414",
+  "theme_color": "#141414",
+  "display": "standalone",
+  "orientation": "any"
+}
