@@ -2,21 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
   ArrowLeft,
-  Eye,
-  EyeOff,
-  Maximize,
-  Minimize,
+  Mic,
+  MicOff,
   Pause,
   Play,
-  RotateCcw,
-  RotateCw,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import type { ChatMessage, EmojiBurst, MediaItem, PlaybackState, RoomUser } from '@cinema-sync/shared';
-import { VoicePill } from './VoicePill';
-import { FloatingChat } from './FloatingChat';
 
 declare global {
   interface Window {
@@ -107,9 +101,7 @@ export function CinemaPlayer({
   const [currentTime, setCurrentTime] = useState(playback.currentTime);
   const [duration, setDuration] = useState(media.durationSec || 0);
   const [videoMuted, setVideoMuted] = useState(false);
-  const [showOverlays, setShowOverlays] = useState(true);
   const [controlsVisible, setControlsVisible] = useState(true);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const hideTimerRef = useRef<number | null>(null);
 
@@ -172,7 +164,7 @@ export function CinemaPlayer({
         videoId: media.youtubeId!,
         playerVars: {
           autoplay: playback.isPlaying ? 1 : 0,
-          controls: 0,
+          controls: 1,
           rel: 0,
           modestbranding: 1,
           playsinline: 1,
@@ -388,16 +380,6 @@ export function CinemaPlayer({
     }
   };
 
-  const toggleFullscreen = async () => {
-    if (!document.fullscreenElement) {
-      await containerRef.current?.requestFullscreen?.().catch(() => {});
-      setIsFullscreen(true);
-    } else {
-      await document.exitFullscreen?.().catch(() => {});
-      setIsFullscreen(false);
-    }
-  };
-
   const handleMouseMove = () => {
     setControlsVisible(true);
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
@@ -406,16 +388,14 @@ export function CinemaPlayer({
     }, 3200);
   };
 
-  const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-
   return (
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className="h-screen w-screen bg-black text-white flex flex-col md:block relative overflow-hidden select-none"
+      className="h-screen w-screen bg-black text-white relative overflow-hidden select-none"
     >
-      {/* Video Stage: Full-bleed on desktop, top-center 16:9 on vertical mobile */}
-      <div className="relative w-full aspect-video md:aspect-auto md:h-full bg-black shrink-0">
+      {/* Video Stage: 100% full-bleed and completely unobstructed */}
+      <div className="w-full h-full bg-black">
         {media.sourceType === 'youtube' ? (
           <div ref={ytMountRef} className="w-full h-full" />
         ) : media.sourceType === 'vidcore' ? (
@@ -429,155 +409,95 @@ export function CinemaPlayer({
         ) : (
           <video
             ref={videoRef}
-            onClick={togglePlay}
+            controls
             playsInline
             crossOrigin="anonymous"
             className="w-full h-full object-contain bg-black"
           />
         )}
-
-        {/* Sync toast notification */}
-        {syncNotice && (
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 bg-black/75 backdrop-blur-md text-xs text-white/90 px-3.5 py-1.5 rounded-full border border-white/10">
-            {syncNotice}
-          </div>
-        )}
-
-        {/* Top bar: Back + Title + Floating Voice Pill */}
-        <div
-          className={`absolute top-0 inset-x-0 z-20 flex items-center justify-between px-4 sm:px-6 py-4 bg-gradient-to-b from-black/85 to-transparent transition-opacity duration-300 ${
-            controlsVisible ? 'opacity-100' : 'opacity-0 md:hover:opacity-100'
-          }`}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              onClick={onExit}
-              className="p-2 rounded-full bg-black/40 hover:bg-white/15 transition"
-              title="Back to Lobby"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <div className="min-w-0">
-              <div className="font-semibold text-sm sm:text-base truncate">{media.title}</div>
-              <div className="text-[11px] text-neutral-400">Private Cinema</div>
-            </div>
-          </div>
-
-          <VoicePill
-            users={users}
-            inVoice={inVoice}
-            muted={muted}
-            voiceError={voiceError}
-            onJoinVoice={onJoinVoice}
-            onLeaveVoice={onLeaveVoice}
-            onToggleMute={onToggleMute}
-            compact
-          />
-        </div>
-
-        {/* Desktop Floating Chat + Emoji Overlay (bottom-right vignette) */}
-        {showOverlays && (
-          <div className="hidden md:block absolute right-6 bottom-24 z-20">
-            <FloatingChat
-              messages={messages}
-              emojis={emojis}
-              onSendMessage={onSendMessage}
-              onSendEmoji={onSendEmoji}
-              mode="overlay"
-            />
-          </div>
-        )}
-
-        {/* Netflix-style Bottom Scrub Bar */}
-        <div
-          className={`absolute bottom-0 inset-x-0 z-20 px-4 sm:px-6 pb-4 pt-12 bg-gradient-to-t from-black/95 via-black/60 to-transparent transition-opacity duration-300 ${
-            controlsVisible ? 'opacity-100' : 'opacity-0'
-          }`}
-        >
-          {/* Crimson progress range */}
-          <div className="flex items-center gap-3 mb-2.5">
-            <input
-              type="range"
-              min={0}
-              max={duration || 100}
-              step={0.5}
-              value={currentTime}
-              onChange={(e) => seekTo(Number(e.target.value))}
-              style={{
-                background: `linear-gradient(to right, #E50914 ${progressPct}%, rgba(255,255,255,0.28) ${progressPct}%)`,
-              }}
-              className="cinema-scrub w-full h-1.5 rounded-full"
-            />
-            <span className="text-xs font-mono text-neutral-300 shrink-0">
-              {fmt(currentTime)} / {fmt(duration)}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3 sm:gap-4">
-              <button
-                onClick={togglePlay}
-                className="p-2 rounded-full bg-white text-black hover:scale-105 transition"
-              >
-                {isPlaying ? (
-                  <Pause className="w-5 h-5 fill-black" />
-                ) : (
-                  <Play className="w-5 h-5 fill-black ml-0.5" />
-                )}
-              </button>
-              <button
-                onClick={() => seekTo(currentTime - 10)}
-                className="p-1.5 text-white/85 hover:text-white transition"
-                title="Back 10s"
-              >
-                <RotateCcw className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() => seekTo(currentTime + 10)}
-                className="p-1.5 text-white/85 hover:text-white transition"
-                title="Forward 10s"
-              >
-                <RotateCw className="w-5 h-5" />
-              </button>
-              <button
-                onClick={toggleVideoMute}
-                className="p-1.5 text-white/85 hover:text-white transition"
-                title={videoMuted ? 'Unmute video' : 'Mute video'}
-              >
-                {videoMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setShowOverlays((v) => !v)}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-medium transition"
-                title="Toggle floating chat & emojis"
-              >
-                {showOverlays ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                <span>{showOverlays ? 'Chat On' : 'Clean View'}</span>
-              </button>
-              <button
-                onClick={toggleFullscreen}
-                className="p-1.5 text-white/85 hover:text-white transition"
-                title="Toggle fullscreen"
-              >
-                {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
-              </button>
-            </div>
-          </div>
-        </div>
       </div>
 
-      {/* Mobile Vertical Stacked Chat Panel (auto-hidden on desktop) */}
-      <div className="flex md:hidden flex-1 min-h-0 flex-col">
-        <FloatingChat
-          messages={messages}
-          emojis={emojis}
-          onSendMessage={onSendMessage}
-          onSendEmoji={onSendEmoji}
-          mode="stacked"
-        />
+      {/* Sync toast notification */}
+      {syncNotice && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-40 bg-black/80 backdrop-blur-md text-xs text-white/90 px-4 py-1.5 rounded-full border border-white/15 shadow-xl pointer-events-none animate-fadeIn">
+          {syncNotice}
+        </div>
+      )}
+
+      {/* Sleek Floating Top Controls: Back, Title, Play/Pause, Mute, Microphone */}
+      <div
+        className={`absolute top-4 inset-x-4 sm:inset-x-8 z-30 flex items-center justify-between pointer-events-none transition-opacity duration-300 ${
+          controlsVisible ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        {/* Back button & Title */}
+        <div className="flex items-center gap-2.5 bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-xl pointer-events-auto">
+          <button
+            onClick={onExit}
+            className="p-1 rounded-full hover:bg-white/20 transition text-white/90 hover:text-white"
+            title="Back to Lobby"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <span className="text-xs font-semibold max-w-[130px] sm:max-w-xs truncate text-neutral-200">
+            {media.title}
+          </span>
+        </div>
+
+        {/* Action Controls: Play/Pause, Mute, Microphone */}
+        <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-2xl pointer-events-auto">
+          {/* Play / Pause button */}
+          <button
+            onClick={togglePlay}
+            className="p-2 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition shadow-sm"
+            title={isPlaying ? 'Pause' : 'Play'}
+          >
+            {isPlaying ? (
+              <Pause className="w-4 h-4 fill-black" />
+            ) : (
+              <Play className="w-4 h-4 fill-black ml-0.5" />
+            )}
+          </button>
+
+          {/* Mute / Unmute video button */}
+          <button
+            onClick={toggleVideoMute}
+            className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition"
+            title={videoMuted ? 'Unmute video' : 'Mute video'}
+          >
+            {videoMuted ? (
+              <VolumeX className="w-4 h-4 text-rose-400" />
+            ) : (
+              <Volume2 className="w-4 h-4 text-neutral-200" />
+            )}
+          </button>
+
+          <div className="w-px h-4 bg-white/20 mx-0.5" />
+
+          {/* Microphone button */}
+          <button
+            onClick={!inVoice ? onJoinVoice : onToggleMute}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 ${
+              !inVoice
+                ? 'bg-white/10 hover:bg-white/20 text-neutral-300'
+                : muted
+                ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40'
+                : 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40'
+            }`}
+            title={!inVoice ? 'Start Voice (Mic)' : muted ? 'Unmute mic' : 'Mute mic'}
+          >
+            {!inVoice ? (
+              <Mic className="w-3.5 h-3.5 text-neutral-400" />
+            ) : muted ? (
+              <MicOff className="w-3.5 h-3.5 text-amber-400" />
+            ) : (
+              <Mic className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+            )}
+            <span className="text-[11px] font-medium">
+              {!inVoice ? 'Mic' : muted ? 'Muted' : 'Live'}
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );
