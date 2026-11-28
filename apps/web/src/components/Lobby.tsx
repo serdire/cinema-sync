@@ -55,7 +55,7 @@ export function Lobby({
         <div className="flex items-center gap-3">
           <span className="text-[#E50914] font-black tracking-tight text-2xl">CINEMA</span>
           <span className="text-xs font-medium tracking-widest uppercase px-2.5 py-0.5 rounded-full bg-white/10 text-neutral-200">
-            Room {room.roomId}
+            Private Cinema
           </span>
         </div>
 
@@ -187,7 +187,7 @@ export function Lobby({
       <section className="px-5 sm:px-10 pb-14 pt-2">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg sm:text-xl font-bold tracking-tight">Continue Watching</h2>
-          <span className="text-xs text-neutral-400">Synced for everyone in {room.roomId}</span>
+          <span className="text-xs text-neutral-400">Live synced for everyone</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

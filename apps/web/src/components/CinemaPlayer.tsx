@@ -391,7 +391,7 @@ export function CinemaPlayer({
             </button>
             <div className="min-w-0">
               <div className="font-semibold text-sm sm:text-base truncate">{media.title}</div>
-              <div className="text-[11px] text-neutral-400">Room {roomId}</div>
+              <div className="text-[11px] text-neutral-400">Private Cinema</div>
             </div>
           </div>
 

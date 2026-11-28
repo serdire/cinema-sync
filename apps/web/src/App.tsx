@@ -5,19 +5,12 @@ import { Lobby } from './components/Lobby';
 import { CinemaPlayer } from './components/CinemaPlayer';
 import { useVoiceRoom } from './hooks/useVoiceRoom';
 
-const DEFAULT_SERVER_URL =
+const SERVER_URL =
   import.meta.env.VITE_SERVER_URL || 'https://cinema-sync-server.onrender.com';
+const SINGLE_ROOM_ID = 'CINEMA-01';
 
 export function App() {
   const [userName, setUserName] = useState(() => localStorage.getItem('cs_name') || '');
-  const [roomId, setRoomId] = useState(() => localStorage.getItem('cs_room') || 'CINEMA-01');
-  const [serverUrl, setServerUrl] = useState(() => {
-    const saved = localStorage.getItem('cs_server');
-    if (!saved || saved.includes(':4000') || saved.includes('localhost')) {
-      return DEFAULT_SERVER_URL;
-    }
-    return saved;
-  });
   const [password, setPassword] = useState(() => localStorage.getItem('cs_pass') || '');
   const [authError, setAuthError] = useState<string | null>(null);
   const [joined, setJoined] = useState(false);
@@ -31,20 +24,20 @@ export function App() {
 
   const voice = useVoiceRoom({
     socket: socketInstance,
-    roomId: room?.roomId || roomId,
+    roomId: SINGLE_ROOM_ID,
   });
 
   useEffect(() => {
     if (!joined) return;
 
-    const socket = io(serverUrl, { transports: ['websocket', 'polling'] });
+    const socket = io(SERVER_URL, { transports: ['websocket', 'polling'] });
     socketRef.current = socket;
     setSocketInstance(socket);
 
     socket.on('connect', () => {
       setConnected(true);
       setAuthError(null);
-      socket.emit('room:join', { roomId, userName, password });
+      socket.emit('room:join', { roomId: SINGLE_ROOM_ID, userName, password });
     });
 
     socket.on('disconnect', () => setConnected(false));
@@ -77,15 +70,13 @@ export function App() {
       socketRef.current = null;
       setSocketInstance(null);
     };
-  }, [joined, roomId, serverUrl, userName]);
+  }, [joined, password, userName]);
 
   const handleJoin = (e: FormEvent) => {
     e.preventDefault();
-    if (!userName.trim() || !roomId.trim()) return;
+    if (!userName.trim() || !password.trim()) return;
     setAuthError(null);
     localStorage.setItem('cs_name', userName.trim());
-    localStorage.setItem('cs_room', roomId.trim().toUpperCase());
-    localStorage.setItem('cs_server', serverUrl.trim());
     localStorage.setItem('cs_pass', password.trim());
     setJoined(true);
   };
@@ -95,12 +86,12 @@ export function App() {
       <div className="min-h-screen bg-[#141414] flex items-center justify-center px-5">
         <form
           onSubmit={handleJoin}
-          className="w-full max-w-md bg-black/75 border border-white/10 rounded-2xl p-8 shadow-2xl space-y-5"
+          className="w-full max-w-md bg-black/75 border border-white/10 rounded-2xl p-8 shadow-2xl space-y-6"
         >
           <div>
             <div className="text-[#E50914] font-black text-3xl tracking-tight mb-1">CINEMA</div>
             <p className="text-sm text-neutral-400">
-              Enter your private two-person watch room.
+              Private screening room. Enter your name and password.
             </p>
           </div>
 
@@ -110,31 +101,24 @@ export function App() {
             </div>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div>
-              <label className="block text-xs text-neutral-400 mb-1">Your Name</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-1.5">
+                Your Name
+              </label>
               <input
                 value={userName}
                 onChange={(e) => setUserName(e.target.value)}
                 placeholder="e.g. Alex"
-                className="w-full bg-[#1f1f1f] rounded-lg px-4 py-3 text-sm text-white outline-none focus:ring-2 focus:ring-[#E50914]"
+                className="w-full bg-[#1f1f1f] border border-white/10 rounded-lg px-4 py-3 text-sm text-white outline-none focus:ring-2 focus:ring-[#E50914] transition"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs text-neutral-400 mb-1">Private Room Code</label>
-              <input
-                value={roomId}
-                onChange={(e) => setRoomId(e.target.value.toUpperCase())}
-                placeholder="CINEMA-01"
-                className="w-full bg-[#1f1f1f] rounded-lg px-4 py-3 text-sm font-mono text-white outline-none focus:ring-2 focus:ring-[#E50914]"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs text-neutral-400 mb-1">Entrance Password</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-1.5">
+                Password
+              </label>
               <input
                 type="password"
                 value={password}
@@ -142,27 +126,18 @@ export function App() {
                   setPassword(e.target.value);
                   setAuthError(null);
                 }}
-                placeholder="Enter room password..."
-                className="w-full bg-[#1f1f1f] rounded-lg px-4 py-3 text-sm text-white outline-none focus:ring-2 focus:ring-[#E50914]"
+                placeholder="Enter password..."
+                className="w-full bg-[#1f1f1f] border border-white/10 rounded-lg px-4 py-3 text-sm text-white outline-none focus:ring-2 focus:ring-[#E50914] transition"
                 required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs text-neutral-400 mb-1">Server URL</label>
-              <input
-                value={serverUrl}
-                onChange={(e) => setServerUrl(e.target.value)}
-                className="w-full bg-[#1f1f1f] rounded-lg px-4 py-2.5 text-xs font-mono text-neutral-300 outline-none focus:ring-1 focus:ring-white/30"
               />
             </div>
           </div>
 
           <button
             type="submit"
-            className="w-full py-3.5 rounded-lg bg-[#E50914] hover:bg-[#f40612] font-bold text-sm text-white transition"
+            className="w-full py-3.5 rounded-lg bg-[#E50914] hover:bg-[#f40612] font-bold text-sm text-white transition active:scale-[0.99] shadow-lg shadow-[#E50914]/25"
           >
-            Enter Room
+            Enter Cinema
           </button>
         </form>
       </div>
@@ -174,7 +149,7 @@ export function App() {
       <div className="min-h-screen bg-[#141414] flex flex-col items-center justify-center gap-3 text-neutral-300">
         <div className="w-8 h-8 rounded-full border-2 border-[#E50914] border-t-transparent animate-spin" />
         <p className="text-sm">
-          {connected ? 'Loading room...' : `Connecting to ${serverUrl}...`}
+          {connected ? 'Entering cinema...' : 'Connecting to cinema...'}
         </p>
       </div>
     );
