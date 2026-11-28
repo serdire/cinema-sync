@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Cinema Sync",
+    "slug": "cinema-sync",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#141414",
+    "android": {
+      "package": "com.cinemasync.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#141414"
+      },
+      "permissions": ["INTERNET", "RECORD_AUDIO"]
+    }
+  }
+}

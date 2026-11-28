@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-cinema: #000000;
+  --bg-surface: #141414;
+  --bg-elevated: #1f1f1f;
+  --accent-crimson: #E50914;
+  --accent-crimson-hover: #f40612;
+}
+
+body {
+  background-color: var(--bg-surface);
+  color: #ffffff;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+@keyframes floatUpFade {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.8);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-130px) scale(1.25);
+  }
+}
+
+.animate-emoji-float {
+  animation: floatUpFade 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Custom crimson scrub bar */
+input[type='range'].cinema-scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].cinema-scrub::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 9999px;
+}
+
+input[type='range'].cinema-scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: #E50914;
+  margin-top: -5px;
+  box-shadow: 0 0 10px rgba(229, 9, 20, 0.75);
+  transition: transform 0.12s ease;
+}
+
+input[type='range'].cinema-scrub:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+
+/* Hide scrollbars on horizontal carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
