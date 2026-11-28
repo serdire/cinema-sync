@@ -47,6 +47,7 @@ export function Lobby({
   const [urlInput, setUrlInput] = useState('');
   const [titleInput, setTitleInput] = useState('');
   const [showUrlBar, setShowUrlBar] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const heroItem: MediaItem | undefined = room.continueWatching[0];
 
@@ -68,23 +69,23 @@ export function Lobby({
   return (
     <div className="min-h-screen bg-[#141414] text-white flex flex-col">
       {/* Top translucent navbar */}
-      <header className="fixed top-0 inset-x-0 z-30 flex items-center justify-between px-5 sm:px-10 py-4 bg-gradient-to-b from-black/90 via-black/50 to-transparent">
-        {/* Left: Personalized Time Greeting */}
-        <div className="flex items-center gap-2">
-          <span className="text-[#E50914] font-black tracking-tight text-xl sm:text-2xl">
+      <header className="fixed top-0 inset-x-0 z-30 flex items-center justify-between px-4 sm:px-10 py-3 sm:py-4 bg-gradient-to-b from-black/95 via-black/60 to-transparent">
+        {/* Left: Personalized Time Greeting (no wrapping on mobile) */}
+        <div className="flex items-center gap-1.5 whitespace-nowrap min-w-0">
+          <span className="text-[#E50914] font-black tracking-tight text-base sm:text-2xl">
             {greeting.salutation},
           </span>
-          <span className="text-white font-bold text-xl sm:text-2xl tracking-tight">
+          <span className="text-white font-bold text-base sm:text-2xl tracking-tight truncate max-w-[110px] sm:max-w-none">
             {greeting.name}
           </span>
         </div>
 
-        {/* Right: Partner Online Status + Profile & Exit */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        {/* Right: Partner Online Status + Avatar (with Exit inside) */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0 relative">
           {/* Partner online status indicator */}
-          <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-xs shadow-lg">
+          <div className="flex items-center gap-1.5 sm:gap-2 bg-black/70 backdrop-blur-md px-2.5 sm:px-3.5 py-1.5 rounded-full border border-white/10 text-[11px] sm:text-xs shadow-lg whitespace-nowrap">
             <span
-              className={`w-2 h-2 rounded-full ${
+              className={`w-2 h-2 rounded-full shrink-0 ${
                 isPartnerOnline ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-600'
               }`}
             />
@@ -93,24 +94,53 @@ export function Lobby({
             </span>
           </div>
 
-          {/* Profile Pill & Exit Button */}
-          <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md pl-2 pr-1.5 py-1 rounded-full border border-white/15 shadow-xl">
-            <div className="w-6 h-6 rounded-full bg-[#E50914] text-white flex items-center justify-center text-xs font-bold">
-              {currentUser.slice(0, 1).toUpperCase()}
-            </div>
-            <span className="text-xs font-medium text-neutral-200 hidden sm:inline">
-              {currentUser}
-            </span>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="flex items-center gap-1 text-[11px] font-medium text-neutral-300 hover:text-white bg-white/10 hover:bg-white/20 active:scale-95 px-2.5 py-1 rounded-full transition ml-0.5"
-              title="Log out & Exit"
-            >
-              <LogOut className="w-3 h-3 text-neutral-400" />
-              <span>Exit</span>
-            </button>
-          </div>
+          {/* Avatar Profile Button (C for Chai, B for Brad) */}
+          <button
+            type="button"
+            onClick={() => setShowProfileMenu((v) => !v)}
+            className="w-8 h-8 rounded-full bg-[#E50914] hover:bg-[#f40612] text-white flex items-center justify-center text-sm font-bold shadow-lg shadow-[#E50914]/25 transition hover:scale-105 active:scale-95 ring-2 ring-white/10"
+            title={`${currentUser} (Click for profile & exit)`}
+            aria-label="Profile and exit"
+          >
+            {currentUser.slice(0, 1).toUpperCase()}
+          </button>
+
+          {/* Profile Dropdown Menu with Exit Option */}
+          {showProfileMenu && (
+            <>
+              {/* Invisible backdrop to dismiss on click outside */}
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setShowProfileMenu(false)}
+              />
+
+              <div className="absolute right-0 top-11 bg-[#1a1a1a]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-3 shadow-2xl w-48 z-50 flex flex-col gap-2.5 animate-fadeIn">
+                <div className="flex items-center gap-2.5 pb-2 border-b border-white/10">
+                  <div className="w-8 h-8 rounded-full bg-[#E50914] text-white flex items-center justify-center font-bold text-sm shrink-0">
+                    {currentUser.slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-xs font-bold text-white truncate">{currentUser}</span>
+                    <span className="text-[10px] text-emerald-400 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Active
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowProfileMenu(false);
+                    onLogout();
+                  }}
+                  className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-white/10 hover:bg-[#E50914] text-neutral-200 hover:text-white text-xs font-semibold transition active:scale-95"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Exit to Lock Screen</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </header>
 
