@@ -36,6 +36,22 @@ body {
   animation: floatUpFade 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-10px);
+  }
+  40%, 80% {
+    transform: translateX(10px);
+  }
+}
+
+.animate-shake {
+  animation: shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
 /* Custom crimson scrub bar */
 input[type='range'].cinema-scrub {
   -webkit-appearance: none;

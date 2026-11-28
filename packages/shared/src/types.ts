@@ -58,6 +58,7 @@ export interface JoinRoomPayload {
   roomId: string;
   userName: string;
   password?: string;
+  pin?: string;
 }
 
 export interface SyncCommandPayload {
