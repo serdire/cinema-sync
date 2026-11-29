@@ -125,6 +125,9 @@ export function useVoiceRoom({ socket, roomId }: UseVoiceRoomOptions) {
       socket.emit('voice:state', { inVoice: true, muted: false });
     } catch {
       setVoiceError('Microphone access denied or unavailable (HTTPS/localhost required).');
+      window.setTimeout(() => {
+        setVoiceError(null);
+      }, 6000);
     }
   }, [socket]);
 

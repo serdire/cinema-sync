@@ -107,9 +107,9 @@ export function VoicePill({
   };
 
   return (
-    <div className="flex flex-col items-end gap-1.5 select-none touch-manipulation">
+    <>
       <div
-        className={`flex items-center gap-1.5 rounded-full bg-[#131418] border border-white/[0.08] transition-colors ${
+        className={`flex items-center gap-1.5 rounded-full bg-[#131418] border border-white/[0.08] transition-colors select-none touch-manipulation ${
           compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
         }`}
       >
@@ -206,10 +206,10 @@ export function VoicePill({
       </div>
 
       {voiceError && (
-        <div className="max-w-xs text-[10px] font-mono bg-[#131418] text-amber-400 px-2.5 py-1 rounded-md border border-amber-500/20">
-          {voiceError}
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-md bg-[#16181d]/95 backdrop-blur-md text-amber-300 px-3.5 py-2.5 rounded-xl border border-amber-500/30 text-xs font-mono shadow-2xl flex items-center justify-between gap-3 animate-fadeIn pointer-events-auto">
+          <span className="leading-snug">{voiceError}</span>
         </div>
       )}
-    </div>
+    </>
   );
 }
