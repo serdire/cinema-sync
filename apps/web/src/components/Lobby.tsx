@@ -100,16 +100,16 @@ export function Lobby({
       <header className="fixed top-0 inset-x-0 z-30 h-14 bg-[#090a0d]/90 backdrop-blur-md border-b border-white/[0.08]">
         <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2">
           {/* Brand & Personalized Greeting */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#131418] border border-white/[0.08] flex items-center justify-center text-[#e50914] shrink-0">
-              <Film className="w-4 h-4 stroke-[1.5]" />
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#131418] border border-white/[0.08] flex items-center justify-center text-[#e50914] shrink-0">
+              <Film className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[1.5]" />
             </div>
-            <div className="flex items-center gap-2 truncate">
+            <div className="flex items-center gap-1.5 truncate">
               <div className="flex items-baseline gap-1 sm:gap-1.5 truncate text-xs sm:text-base">
                 <span className="text-[#e50914] font-bold tracking-tight shrink-0">
                   {greeting.salutation},
                 </span>
-                <span className="text-[#f0f1f4] font-medium tracking-tight truncate max-w-[85px] xs:max-w-[130px] sm:max-w-none">
+                <span className="text-[#f0f1f4] font-medium tracking-tight truncate max-w-[70px] xs:max-w-[130px] sm:max-w-none">
                   {greeting.name}
                 </span>
               </div>
@@ -220,12 +220,12 @@ export function Lobby({
       </header>
 
       {/* Main Architectural Grid */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-18 sm:pt-20 pb-16 space-y-6 sm:space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-20 sm:pt-24 pb-16 space-y-6 sm:space-y-8">
         {/* Section 1: Dual-Module Grid (Primary Stage + Telemetry Console) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Stage Cinema Viewport (Col 1 to 8) */}
           <div className="lg:col-span-8 bg-[#131418] border border-white/[0.08] rounded-2xl overflow-hidden relative group">
-            <div className="relative aspect-video w-full overflow-hidden bg-black">
+            <div className="relative min-h-[260px] xs:min-h-0 aspect-[4/3] xs:aspect-video w-full overflow-hidden bg-black">
               <img
                 src={
                   heroItem?.posterUrl ||
@@ -437,7 +437,7 @@ export function Lobby({
                   <input
                     value={urlInput}
                     onChange={(e) => setUrlInput(e.target.value)}
-                    placeholder="Paste IMDb title (e.g. tt12042730), YouTube, or MP4..."
+                    placeholder="Paste IMDb title, YouTube, or MP4 link..."
                     className="w-full bg-transparent text-xs text-[#f0f1f4] placeholder-[#6b7080] outline-none"
                     required
                   />
@@ -485,7 +485,7 @@ export function Lobby({
                 Continue Watching
               </h2>
               <span className="font-mono text-[10px] text-[#6b7080] whitespace-nowrap">
-                {room.continueWatching.length} Titles
+                · {room.continueWatching.length} Titles
               </span>
             </div>
             <span className="font-mono text-[10px] text-[#6b7080] shrink-0 hidden sm:inline">

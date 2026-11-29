@@ -51,14 +51,14 @@ export function VoicePill({
       window.clearTimeout(holdTimerRef.current);
     }
 
-    // If held for > 250ms, activate Walkie-Talkie Push-to-Talk mode
+    // If held for > 380ms, activate Walkie-Talkie Push-to-Talk mode
     holdTimerRef.current = window.setTimeout(() => {
       isHoldingRef.current = true;
       setIsPressingTalk(true);
       if (onSetMutedState) {
         onSetMutedState(false); // Unmute immediately while holding
       }
-    }, 250);
+    }, 380);
   };
 
   // Pointer up / release: if user was holding, mute immediately
@@ -78,10 +78,28 @@ export function VoicePill({
     }
   };
 
-  // Click: only toggle if it was a quick tap (< 250ms), preventing double-toggle
+  const handlePointerCancel = () => {
+    if (holdTimerRef.current) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    if (isHoldingRef.current) {
+      setIsPressingTalk(false);
+      isHoldingRef.current = false;
+      if (onSetMutedState) {
+        onSetMutedState(true);
+      }
+    }
+  };
+
+  // Click: only toggle if it was a tap (< 380ms), preventing double-toggle
   const handleClick = (e: React.MouseEvent) => {
+    if (isHoldingRef.current) {
+      e.preventDefault();
+      return;
+    }
     const pressDuration = Date.now() - pointerDownTimeRef.current;
-    if (pressDuration >= 250) {
+    if (pressDuration >= 380) {
       e.preventDefault();
       return;
     }
@@ -100,11 +118,11 @@ export function VoicePill({
           <button
             type="button"
             onClick={onJoinVoice}
-            className="flex items-center gap-1.5 text-xs font-medium text-[#f0f1f4] hover:text-white transition-colors py-1 px-2.5 rounded-full hover:bg-white/[0.04] active:scale-[0.98] touch-manipulation h-7 sm:h-8"
+            className="flex items-center gap-1.5 text-xs font-medium text-[#f0f1f4] hover:text-white transition-colors py-1 px-2 sm:px-2.5 rounded-full hover:bg-white/[0.04] active:scale-[0.98] touch-manipulation h-7 sm:h-8"
             title="Start Walkie-Talkie / Voice Call"
           >
             <PhoneCall className="w-3.5 h-3.5 text-emerald-400 stroke-[1.5]" />
-            <span className="font-mono text-[11px] tracking-wide">Voice</span>
+            <span className="font-mono text-[11px] tracking-wide hidden sm:inline">Voice</span>
           </button>
         ) : (
           /* IN CALL: WALKIE-TALKIE HUD */
@@ -136,8 +154,8 @@ export function VoicePill({
               type="button"
               onPointerDown={handlePointerDown}
               onPointerUp={handlePointerUp}
-              onPointerLeave={handlePointerUp}
-              onPointerCancel={handlePointerUp}
+              onPointerLeave={handlePointerCancel}
+              onPointerCancel={handlePointerCancel}
               onClick={handleClick}
               className={`flex items-center gap-1 px-2.5 h-7 sm:h-8 rounded-full text-xs font-medium transition-colors active:scale-[0.98] touch-manipulation cursor-pointer border ${
                 isPressingTalk
