@@ -166,7 +166,11 @@ export function CinemaPlayer({
   };
 
   // JioHotstar sidebar chat state
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('chat') === '1'
+      : false
+  );
   const [unreadCount, setUnreadCount] = useState(0);
   const prevMsgLengthRef = useRef(messages.length);
 
@@ -668,13 +672,13 @@ export function CinemaPlayer({
       } catch {}
     });
 
-    flashNotice(nextMute ? 'Sound muted 🔇' : 'Sound unmuted 🔊');
+    flashNotice(nextMute ? 'Audio muted' : 'Audio unmuted');
   };
 
   return (
     <div
       ref={containerRef}
-      className="h-screen w-screen bg-black text-white relative flex overflow-hidden select-none"
+      className="h-screen w-screen bg-[#090a0d] text-[#f0f1f4] relative flex overflow-hidden select-none font-sans"
     >
       {/* Video Stage: flex-1 ensures it shares screen gracefully with right chat sidebar */}
       <div className="flex-1 h-full bg-black relative flex items-center justify-center min-w-0 transition-all duration-300">
@@ -703,52 +707,52 @@ export function CinemaPlayer({
 
         {/* Sync toast notification */}
         {syncNotice && (
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 bg-black/85 backdrop-blur-md text-xs text-white/95 px-4 py-1.5 rounded-full border border-white/15 shadow-2xl pointer-events-none animate-fadeIn">
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 bg-[#131418] border border-white/[0.08] text-xs font-mono text-[#f0f1f4] px-3.5 py-1.5 rounded-lg pointer-events-none animate-fadeIn">
             {syncNotice}
           </div>
         )}
 
-        {/* Floating Top Bar: Back, Title, Play/Pause, Mute, Fullscreen, BGMI Walkie-Talkie, Chat Toggle */}
+        {/* Floating Top Bar: Back, Title, Play/Pause, Mute, Fullscreen, Walkie-Talkie, Chat Toggle */}
         <div className="absolute top-3 sm:top-4 inset-x-3 sm:inset-x-6 z-30 flex items-center justify-between gap-2 pointer-events-none">
           {/* Back button & Title */}
-          <div className="flex items-center gap-2 bg-black/85 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full shadow-xl pointer-events-auto hover:bg-black/95 transition shrink-0">
+          <div className="flex items-center gap-2.5 bg-[#131418] border border-white/[0.08] px-3 py-1.5 rounded-xl pointer-events-auto transition-colors shrink-0">
             <button
               onClick={onExit}
-              className="p-1 rounded-full hover:bg-white/20 transition text-white/90 hover:text-white touch-manipulation"
-              title="Back to Lobby"
+              className="p-1 rounded-lg hover:bg-white/[0.06] transition-colors text-[#9ba0ad] hover:text-[#f0f1f4] touch-manipulation"
+              title="Return to Studio Lobby"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
             </button>
-            <span className="text-xs font-semibold max-w-[90px] xs:max-w-[130px] sm:max-w-xs truncate text-neutral-200">
+            <span className="text-xs font-medium max-w-[90px] xs:max-w-[130px] sm:max-w-xs truncate text-[#f0f1f4]">
               {media.title}
             </span>
           </div>
 
-          {/* Action Controls: Play/Pause, Mute, Fullscreen, BGMI Walkie-Talkie, Chat Button */}
-          <div className="flex items-center gap-1.5 sm:gap-2 bg-black/85 backdrop-blur-md border border-white/15 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full shadow-2xl pointer-events-auto hover:bg-black/95 transition shrink-0">
+          {/* Action Controls: Play/Pause, Mute, Fullscreen, Walkie-Talkie, Chat Button */}
+          <div className="flex items-center gap-1.5 bg-[#131418] border border-white/[0.08] px-2.5 py-1.5 rounded-xl pointer-events-auto shrink-0">
             {/* Play / Pause button */}
             <button
               onClick={togglePlay}
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white text-black hover:scale-105 active:scale-95 transition shadow-sm touch-manipulation cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg bg-[#f0f1f4] text-[#090a0d] hover:bg-white active:scale-[0.98] transition-colors touch-manipulation cursor-pointer"
               title={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (
-                <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-black" />
+                <Pause className="w-3.5 h-3.5 fill-[#090a0d] stroke-[1.5]" />
               ) : (
-                <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-black ml-0.5" />
+                <Play className="w-3.5 h-3.5 fill-[#090a0d] stroke-[1.5] ml-0.5" />
               )}
             </button>
 
             {/* Mute / Unmute video sound button */}
             <button
               onClick={toggleVideoMute}
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition touch-manipulation cursor-pointer"
-              title={videoMuted ? 'Unmute video sound' : 'Mute video sound'}
+              className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg bg-[#1a1b21] hover:bg-[#20222a] border border-white/[0.08] active:scale-[0.98] text-[#f0f1f4] transition-colors touch-manipulation cursor-pointer"
+              title={videoMuted ? 'Unmute video audio' : 'Mute video audio'}
             >
               {videoMuted ? (
-                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#E50914]" />
+                <VolumeX className="w-3.5 h-3.5 text-[#e50914] stroke-[1.5]" />
               ) : (
-                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-200" />
+                <Volume2 className="w-3.5 h-3.5 text-[#9ba0ad] stroke-[1.5]" />
               )}
             </button>
 
@@ -756,19 +760,19 @@ export function CinemaPlayer({
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition touch-manipulation cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg bg-[#1a1b21] hover:bg-[#20222a] border border-white/[0.08] active:scale-[0.98] text-[#9ba0ad] hover:text-[#f0f1f4] transition-colors touch-manipulation cursor-pointer"
               title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen / Phone Horizontal Mode'}
             >
               {isFullscreen ? (
-                <Minimize className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-200" />
+                <Minimize className="w-3.5 h-3.5 stroke-[1.5]" />
               ) : (
-                <Maximize className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-200" />
+                <Maximize className="w-3.5 h-3.5 stroke-[1.5]" />
               )}
             </button>
 
-            <div className="w-px h-3.5 sm:h-4 bg-white/20 mx-0.5 hidden xs:block" />
+            <div className="w-px h-3.5 bg-white/[0.08] mx-0.5 hidden xs:block" />
 
-            {/* BGMI Walkie-Talkie Call Pill */}
+            {/* Walkie-Talkie Call Pill */}
             <VoicePill
               users={users}
               inVoice={inVoice}
@@ -785,67 +789,67 @@ export function CinemaPlayer({
               compact={true}
             />
 
-            <div className="w-px h-3.5 sm:h-4 bg-white/20 mx-0.5" />
+            <div className="w-px h-3.5 bg-white/[0.08] mx-0.5" />
 
-            {/* JioHotstar Chat Toggle Button */}
+            {/* Chat Toggle Button */}
             <button
               onClick={handleToggleChat}
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 h-8 sm:h-9 rounded-full text-xs font-semibold transition active:scale-95 touch-manipulation cursor-pointer relative ${
+              className={`flex items-center gap-1.5 px-2.5 h-7 sm:h-8 rounded-lg text-xs font-medium transition-colors active:scale-[0.98] touch-manipulation cursor-pointer relative ${
                 isChatOpen
-                  ? 'bg-[#E50914] text-white shadow-md'
-                  : 'bg-white/10 hover:bg-white/20 text-neutral-200'
+                  ? 'bg-[#e50914] text-white'
+                  : 'bg-[#1a1b21] hover:bg-[#20222a] border border-white/[0.08] text-[#9ba0ad] hover:text-[#f0f1f4]'
               }`}
               title={isChatOpen ? 'Close Chat' : 'Open Chat'}
             >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Chat</span>
+              <MessageSquare className="w-3.5 h-3.5 stroke-[1.5]" />
+              <span className="hidden sm:inline font-mono text-[11px]">Chat</span>
               {unreadCount > 0 && !isChatOpen && (
-                <span className="w-2 h-2 rounded-full bg-[#E50914] animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#e50914]" />
               )}
             </button>
           </div>
         </div>
 
-        {/* Minimal Floating Reaction Bar in bottom-right (only when Chat Sidebar is closed) */}
+        {/* Minimal Floating Reaction Bar in bottom-right */}
         {!isChatOpen && (
-          <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 pointer-events-auto flex items-center gap-1 bg-black/80 backdrop-blur-md border border-white/15 px-2.5 py-1 rounded-full shadow-2xl animate-fadeIn">
+          <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 pointer-events-auto flex items-center gap-1 bg-[#131418] border border-white/[0.08] px-2 py-1 rounded-xl animate-fadeIn">
             {QUICK_EMOJIS.map((emo) => (
               <button
                 key={emo}
                 type="button"
                 onClick={() => onSendEmoji(emo)}
-                className="w-7 h-7 rounded-full hover:bg-white/20 active:scale-90 flex items-center justify-center text-sm transition"
+                className="w-7 h-7 rounded-lg hover:bg-white/[0.08] active:scale-95 flex items-center justify-center text-sm transition-colors"
                 title={`React ${emo}`}
               >
                 {emo}
               </button>
             ))}
-            <div className="w-px h-3.5 bg-white/20 mx-0.5" />
+            <div className="w-px h-3.5 bg-white/[0.08] mx-0.5" />
             <button
               type="button"
               onClick={handleOpenChat}
-              className="relative p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-neutral-300 hover:text-white transition active:scale-90"
+              className="relative p-1.5 rounded-lg bg-[#1a1b21] hover:bg-[#20222a] border border-white/[0.08] text-[#9ba0ad] hover:text-[#f0f1f4] transition-colors active:scale-95"
               title="Open Chat"
             >
-              <MessageSquare className="w-3.5 h-3.5" />
+              <MessageSquare className="w-3.5 h-3.5 stroke-[1.5]" />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#E50914] ring-2 ring-black animate-pulse" />
+                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#e50914]" />
               )}
             </button>
           </div>
         )}
       </div>
 
-      {/* JioHotstar Style Dedicated Right-Hand Chat Sidebar & Mobile Drawer (Never squishes video!) */}
+      {/* Dedicated Right-Hand Chat Sidebar & Mobile Drawer */}
       {isChatOpen && (
         <div className="fixed inset-y-0 right-0 z-50 flex justify-end md:static md:w-80 md:flex-shrink-0 animate-fadeIn">
           {/* Mobile backdrop overlay - tap outside to dismiss chat */}
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs md:hidden"
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm md:hidden"
             onClick={() => setIsChatOpen(false)}
           />
           {/* Chat Drawer content */}
-          <div className="relative w-full max-w-[340px] md:max-w-none md:w-80 h-full z-10 shadow-2xl">
+          <div className="relative w-full max-w-[360px] sm:max-w-xs md:max-w-none md:w-80 h-full z-10 shadow-2xl">
             <FloatingChat
               currentUser={currentUser}
               messages={messages}

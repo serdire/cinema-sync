@@ -69,41 +69,43 @@ export function FloatingChat({
         ))}
       </div>
 
-      {/* JioHotstar Style Right Sidebar / Drawer Panel */}
-      <div className="w-full h-full bg-[#121212]/95 backdrop-blur-2xl border-l border-white/10 flex flex-col text-white shadow-2xl relative select-none">
+      {/* Cinema Right Sidebar / Drawer Panel */}
+      <div className="w-full h-full bg-[#131418] border-l border-white/[0.08] flex flex-col text-[#f0f1f4] relative select-none font-sans">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-black/40 shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-[#E50914]/20 border border-[#E50914]/30 flex items-center justify-center text-[#E50914]">
-              <MessageSquare className="w-3.5 h-3.5" />
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-[#090a0d]/60 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-[#1a1b21] border border-white/[0.08] flex items-center justify-center text-[#e50914]">
+              <MessageSquare className="w-3.5 h-3.5 stroke-[1.5]" />
             </div>
             <div>
-              <h3 className="text-xs font-bold tracking-tight text-white flex items-center gap-1.5">
-                Watch Party Chat
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <h3 className="text-xs font-medium tracking-tight text-[#f0f1f4] flex items-center gap-1.5">
+                Screening Chat
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               </h3>
-              <p className="text-[10px] text-neutral-400 truncate max-w-[170px]">{partnerNames}</p>
+              <p className="text-[10px] font-mono text-[#6b7080] truncate max-w-[170px]">{partnerNames}</p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-neutral-400 hover:text-white hover:bg-white/10 transition active:scale-95"
+            className="p-1.5 rounded-lg text-[#6b7080] hover:text-[#f0f1f4] hover:bg-white/[0.06] transition-colors"
             title="Close Chat"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
 
         {/* Message Stream */}
         <div ref={listRef} className="flex-1 overflow-y-auto p-3.5 space-y-3 no-scrollbar select-text">
           {messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center px-4 text-neutral-500">
-              <span className="text-2xl mb-1.5">🍿</span>
-              <p className="text-xs font-medium text-neutral-400">Movie night chat is ready</p>
-              <p className="text-[11px] text-neutral-600 mt-0.5">
-                Type a message or tap an emoji to react while watching.
+            <div className="h-full flex flex-col items-center justify-center text-center px-4 text-[#6b7080]">
+              <div className="w-8 h-8 rounded-lg bg-[#1a1b21] border border-white/[0.08] flex items-center justify-center mb-2 text-[#9ba0ad]">
+                <MessageSquare className="w-4 h-4 stroke-[1.5]" />
+              </div>
+              <p className="text-xs font-medium text-[#9ba0ad]">Chat is ready</p>
+              <p className="text-[11px] font-mono text-[#6b7080] mt-0.5">
+                Send messages or reactions during playback
               </p>
             </div>
           ) : (
@@ -120,20 +122,18 @@ export function FloatingChat({
                   }`}
                 >
                   {isMe ? (
-                    /* SENT BY ME (Right-aligned, warm Netflix red bubble) */
+                    /* SENT BY ME */
                     <div className="flex flex-col items-end max-w-[85%] gap-0.5">
-                      <div className="flex items-center gap-1.5 px-1">
-                        <span className="text-[9px] text-neutral-400">
-                          {formatMessageTime(m.timestamp)}
-                        </span>
-                        <span className="text-[10px] font-semibold text-neutral-300">You</span>
+                      <div className="flex items-center gap-1.5 px-1 font-mono text-[9px] text-[#6b7080]">
+                        <span>{formatMessageTime(m.timestamp)}</span>
+                        <span className="text-[#9ba0ad]">You</span>
                       </div>
-                      <div className="rounded-2xl rounded-tr-xs bg-[#E50914] text-white px-3.5 py-2 text-xs leading-relaxed shadow-md break-words text-left">
+                      <div className="rounded-xl bg-[#1e2027] border border-white/[0.08] text-[#f0f1f4] px-3.5 py-2 text-xs leading-relaxed break-words text-left">
                         {m.text}
                       </div>
                     </div>
                   ) : (
-                    /* SENT BY PARTNER (Left-aligned, neutral bubble with avatar) */
+                    /* SENT BY PARTNER */
                     <div className="flex items-start gap-2 max-w-[90%]">
                       <NetflixAvatar
                         name={m.userName}
@@ -144,20 +144,14 @@ export function FloatingChat({
                       />
                       <div className="flex flex-col min-w-0 gap-0.5">
                         <div className="flex items-baseline gap-2 px-1">
-                          <span
-                            className={`text-[11px] font-bold truncate ${
-                              m.userName.toLowerCase().includes('chai')
-                                ? 'text-pink-300'
-                                : 'text-sky-300'
-                            }`}
-                          >
+                          <span className="text-[11px] font-medium text-[#9ba0ad] truncate">
                             {m.userName}
                           </span>
-                          <span className="text-[9px] text-neutral-500 shrink-0">
+                          <span className="font-mono text-[9px] text-[#6b7080] shrink-0">
                             {formatMessageTime(m.timestamp)}
                           </span>
                         </div>
-                        <div className="rounded-2xl rounded-tl-xs bg-white/[0.12] border border-white/10 text-neutral-100 px-3.5 py-2 text-xs leading-relaxed shadow-sm break-words">
+                        <div className="rounded-xl bg-[#1a1b21] border border-white/[0.08] text-[#f0f1f4] px-3.5 py-2 text-xs leading-relaxed break-words">
                           {m.text}
                         </div>
                       </div>
@@ -170,13 +164,13 @@ export function FloatingChat({
         </div>
 
         {/* Quick Reaction Row */}
-        <div className="px-3 py-1.5 border-t border-white/10 bg-black/40 flex items-center justify-between shrink-0">
+        <div className="px-3 py-2 border-t border-white/[0.08] bg-[#090a0d]/40 flex items-center justify-between shrink-0">
           {QUICK_EMOJIS.map((emo) => (
             <button
               key={emo}
               type="button"
               onClick={() => onSendEmoji(emo)}
-              className="w-8 h-8 rounded-full hover:bg-white/15 active:scale-90 flex items-center justify-center text-sm transition"
+              className="w-8 h-8 rounded-lg hover:bg-white/[0.08] active:scale-95 flex items-center justify-center text-sm transition-colors"
               title={`React ${emo}`}
             >
               {emo}
@@ -187,20 +181,20 @@ export function FloatingChat({
         {/* Input Form */}
         <form
           onSubmit={handleSubmit}
-          className="p-3 border-t border-white/10 bg-black/60 flex items-center gap-2 shrink-0"
+          className="p-3 border-t border-white/[0.08] bg-[#090a0d]/60 flex items-center gap-2 shrink-0"
         >
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Send a message..."
-            className="flex-1 bg-white/[0.08] hover:bg-white/[0.12] focus:bg-white/[0.15] border border-white/15 rounded-full px-3.5 py-2 text-sm sm:text-xs text-white placeholder-neutral-400 outline-none focus:border-[#E50914]/50 transition shadow-inner"
+            placeholder="Type a message..."
+            className="flex-1 bg-[#1a1b21] border border-white/[0.08] focus:border-white/20 rounded-lg px-3.5 py-2 text-xs text-[#f0f1f4] placeholder-[#6b7080] outline-none transition-colors"
           />
           <button
             type="submit"
-            className="w-8 h-8 rounded-full bg-[#E50914] hover:bg-[#f40612] active:scale-95 flex items-center justify-center text-white transition shadow-md shrink-0"
+            className="w-8 h-8 rounded-lg bg-[#e50914] hover:bg-[#d80812] flex items-center justify-center text-white transition-colors shrink-0"
             title="Send"
           >
-            <Send className="w-3.5 h-3.5" />
+            <Send className="w-3.5 h-3.5 stroke-[1.5]" />
           </button>
         </form>
       </div>

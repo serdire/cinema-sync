@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Delete, Heart } from 'lucide-react';
+import { Delete, Film, Lock, ShieldCheck } from 'lucide-react';
 import type { ChatMessage, EmojiBurst, RoomState } from '@cinema-sync/shared';
 import { Lobby } from './components/Lobby';
 import { CinemaPlayer } from './components/CinemaPlayer';
@@ -12,14 +12,14 @@ const SINGLE_ROOM_ID = 'CINEMA-01';
 
 const KEYPAD_BUTTONS = [
   { digit: '1', letters: '' },
-  { digit: '2', letters: 'A B C' },
-  { digit: '3', letters: 'D E F' },
-  { digit: '4', letters: 'G H I' },
-  { digit: '5', letters: 'J K L' },
-  { digit: '6', letters: 'M N O' },
-  { digit: '7', letters: 'P Q R S' },
-  { digit: '8', letters: 'T U V' },
-  { digit: '9', letters: 'W X Y Z' },
+  { digit: '2', letters: 'ABC' },
+  { digit: '3', letters: 'DEF' },
+  { digit: '4', letters: 'GHI' },
+  { digit: '5', letters: 'JKL' },
+  { digit: '6', letters: 'MNO' },
+  { digit: '7', letters: 'PQRS' },
+  { digit: '8', letters: 'TUV' },
+  { digit: '9', letters: 'WXYZ' },
 ];
 
 function PartyCelebration({
@@ -30,7 +30,7 @@ function PartyCelebration({
   userName: string;
   message?: string;
   onFinish: () => void;
-}) {
+  }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -49,16 +49,7 @@ function PartyCelebration({
     };
     window.addEventListener('resize', handleResize);
 
-    const colors = [
-      '#ff2a6d',
-      '#ff69b4',
-      '#ffd700',
-      '#ff007f',
-      '#00f5d4',
-      '#a06cd5',
-      '#ffffff',
-      '#ff9e00',
-    ];
+    const colors = ['#e50914', '#ffffff', '#eef0f5', '#ffd166', '#a3a9b8'];
 
     interface Particle {
       x: number;
@@ -69,35 +60,31 @@ function PartyCelebration({
       color: string;
       rotation: number;
       vRot: number;
-      shape: 'rect' | 'circle' | 'heart';
       opacity: number;
     }
 
     const particles: Particle[] = [];
-
-    // Launch confetti cannons from both bottom corners
-    for (let i = 0; i < 180; i++) {
+    for (let i = 0; i < 90; i++) {
       const fromLeft = i % 2 === 0;
       const angle = fromLeft
-        ? -Math.PI / 4 + (Math.random() - 0.5) * 0.7
-        : -Math.PI * 0.75 + (Math.random() - 0.5) * 0.7;
-      const speed = 12 + Math.random() * 18;
+        ? -Math.PI / 4 + (Math.random() - 0.5) * 0.5
+        : -Math.PI * 0.75 + (Math.random() - 0.5) * 0.5;
+      const speed = 8 + Math.random() * 12;
       particles.push({
         x: fromLeft ? 0 : width,
-        y: height * 0.9,
+        y: height * 0.92,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        size: 7 + Math.random() * 9,
+        size: 4 + Math.random() * 5,
         color: colors[Math.floor(Math.random() * colors.length)],
         rotation: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.25,
-        shape: i % 4 === 0 ? 'heart' : i % 3 === 0 ? 'circle' : 'rect',
-        opacity: 1,
+        vRot: (Math.random() - 0.5) * 0.15,
+        opacity: 0.9,
       });
     }
 
     let animId: number;
-    const gravity = 0.35;
+    const gravity = 0.28;
     const drag = 0.985;
 
     const render = () => {
@@ -115,21 +102,7 @@ function PartyCelebration({
         ctx.rotate(p.rotation);
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.opacity;
-
-        if (p.shape === 'rect') {
-          ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
-        } else if (p.shape === 'circle') {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.shape === 'heart') {
-          const s = p.size * 0.55;
-          ctx.beginPath();
-          ctx.moveTo(0, s * 0.3);
-          ctx.bezierCurveTo(-s, -s * 0.6, -s * 1.2, s * 0.4, 0, s * 1.2);
-          ctx.bezierCurveTo(s * 1.2, s * 0.4, s, -s * 0.6, 0, s * 0.3);
-          ctx.fill();
-        }
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
         ctx.restore();
       });
 
@@ -137,10 +110,9 @@ function PartyCelebration({
     };
 
     animId = requestAnimationFrame(render);
-
     const timer = setTimeout(() => {
       onFinish();
-    }, 4200);
+    }, 3800);
 
     return () => {
       cancelAnimationFrame(animId);
@@ -150,26 +122,26 @@ function PartyCelebration({
   }, [onFinish]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex flex-col items-center justify-center p-6 select-none animate-fadeIn">
+    <div className="fixed inset-0 z-50 bg-[#090a0d]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 select-none animate-fadeIn">
       <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none" />
-      <div className="relative z-10 flex flex-col items-center text-center max-w-md mx-auto space-y-4">
-        <div className="text-6xl sm:text-7xl animate-bounce">🎉</div>
-        <div className="flex items-center gap-2 text-2xl sm:text-4xl font-bold text-white tracking-tight">
-          <span>Welcome, {userName}!</span>
-          <span className="text-rose-500">❤️</span>
+      <div className="relative z-10 flex flex-col items-center text-center max-w-sm mx-auto space-y-4">
+        <div className="w-12 h-12 rounded-xl bg-[#14161d] border border-white/[0.08] flex items-center justify-center text-[#e50914]">
+          <ShieldCheck className="w-6 h-6 stroke-[1.5]" />
         </div>
-        <p className="text-base sm:text-lg text-rose-200/90 font-medium max-w-sm">
-          {message || 'Our cinema is ready for you ✨🍿'}
-        </p>
-        <p className="text-xs text-neutral-400">
-          Entering our private screening room...
+        <div className="space-y-1">
+          <p className="text-xs font-mono tracking-widest text-[#6b7080] uppercase">Authorized</p>
+          <h2 className="text-2xl font-medium text-[#f0f1f4] tracking-tight">
+            Welcome, {userName}
+          </h2>
+        </div>
+        <p className="text-sm text-[#9ba0ad] max-w-xs leading-relaxed">
+          {message || 'Screening room synchronized and ready.'}
         </p>
         <button
           onClick={onFinish}
-          className="mt-4 px-7 py-3 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-[#E50914] text-white font-semibold text-sm hover:opacity-95 active:scale-95 shadow-xl shadow-rose-500/30 transition flex items-center gap-2"
+          className="mt-2 px-6 py-2.5 rounded-lg bg-[#f0f1f4] hover:bg-white text-[#090a0d] font-medium text-xs tracking-wide transition active:scale-[0.98]"
         >
-          <span>Enter Cinema</span>
-          <span>🍿</span>
+          Enter Screening Room
         </button>
       </div>
     </div>
@@ -178,13 +150,84 @@ function PartyCelebration({
 
 const PIN_STORAGE_KEY = 'cinema_sync_pin';
 
+const MOCK_PREVIEW_ROOM: RoomState = {
+  roomId: 'CINEMA-01',
+  users: [
+    { id: '1', name: 'Brad', avatarInitials: 'B', online: true, inVoice: true, muted: false },
+    { id: '2', name: 'Chai', avatarInitials: 'C', online: true, inVoice: true, muted: true },
+  ],
+  playback: {
+    currentTime: 1420,
+    isPlaying: true,
+    playbackRate: 1,
+    updatedAt: Date.now(),
+    updatedBy: 'Brad',
+  },
+  activeMedia: {
+    id: 'm1',
+    title: 'Interstellar (4K IMAX Master)',
+    url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+    sourceType: 'mp4',
+    posterUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1600&q=80',
+    durationSec: 10140,
+    progressSec: 1420,
+    updatedAt: Date.now(),
+  },
+  continueWatching: [
+    {
+      id: 'm1',
+      title: 'Interstellar (4K IMAX Master)',
+      url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+      sourceType: 'mp4',
+      posterUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1600&q=80',
+      durationSec: 10140,
+      progressSec: 1420,
+      updatedAt: Date.now(),
+    },
+    {
+      id: 'm2',
+      title: 'Blade Runner 2049',
+      url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+      sourceType: 'mp4',
+      posterUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80',
+      durationSec: 9840,
+      progressSec: 4200,
+      updatedAt: Date.now(),
+    },
+    {
+      id: 'm3',
+      title: 'Dune: Part Two',
+      url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+      sourceType: 'mp4',
+      posterUrl: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=1600&q=80',
+      durationSec: 9960,
+      progressSec: 7800,
+      updatedAt: Date.now(),
+    },
+  ],
+  recentMessages: [
+    { id: '1', userId: '2', userName: 'Chai', text: 'Hey, are you ready for movie night?', timestamp: Date.now() - 60000 },
+    { id: '2', userId: '1', userName: 'Brad', text: 'Audio and sync locked in 4K', timestamp: Date.now() - 30000 },
+    { id: '3', userId: '2', userName: 'Chai', text: 'Starting from where we left off!', timestamp: Date.now() - 10000 },
+  ],
+};
+
+const MOCK_SOCKET = {
+  on: () => MOCK_SOCKET,
+  off: () => MOCK_SOCKET,
+  emit: () => MOCK_SOCKET,
+} as unknown as Socket;
+
 export function App() {
+  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const previewMode = searchParams?.get('preview'); // 'auth' | 'lobby' | 'player'
+
   const storedPin = typeof window !== 'undefined' ? localStorage.getItem(PIN_STORAGE_KEY) || '' : '';
   const [pin, setPin] = useState('');
   const [submittedPin, setSubmittedPin] = useState(storedPin);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isShaking, setIsShaking] = useState(false);
-  const [joined, setJoined] = useState(!!storedPin);
+  const [joined, setJoined] = useState(previewMode ? previewMode !== 'auth' : !!storedPin);
 
   const [authInfo, setAuthInfo] = useState<{
     userName: string;
@@ -336,36 +379,104 @@ export function App() {
     };
   }, [joined, submittedPin]);
 
+  if (previewMode === 'player') {
+    return (
+      <CinemaPlayer
+        socket={socketInstance || MOCK_SOCKET}
+        roomId={MOCK_PREVIEW_ROOM.roomId}
+        media={MOCK_PREVIEW_ROOM.activeMedia!}
+        playback={MOCK_PREVIEW_ROOM.playback}
+        users={MOCK_PREVIEW_ROOM.users}
+        messages={MOCK_PREVIEW_ROOM.recentMessages || []}
+        emojis={emojis}
+        currentUser="Brad"
+        inVoice={true}
+        muted={false}
+        speakerMuted={false}
+        isSpeaking={false}
+        isPeerSpeaking={true}
+        voiceError={null}
+        onExit={() => {
+          window.location.search = '?preview=lobby';
+        }}
+        onSendMessage={(text) => {
+          setMessages((prev) => [
+            ...prev,
+            { id: String(Date.now()), userId: '1', userName: 'Brad', text, timestamp: Date.now() },
+          ]);
+        }}
+        onSendEmoji={(emoji) => {
+          setEmojis((prev) => [
+            ...prev,
+            { id: String(Date.now()), userId: '1', userName: 'Brad', emoji, timestamp: Date.now() },
+          ]);
+        }}
+        onJoinVoice={() => {}}
+        onLeaveVoice={() => {}}
+        onToggleMute={() => {}}
+        onSetMutedState={() => {}}
+        onToggleSpeakerMute={() => {}}
+      />
+    );
+  }
+
+  if (previewMode === 'lobby') {
+    return (
+      <Lobby
+        room={{ ...MOCK_PREVIEW_ROOM, activeMedia: null }}
+        currentUser="Brad"
+        onLogout={() => {
+          window.location.search = '?preview=auth';
+        }}
+        inVoice={true}
+        muted={false}
+        speakerMuted={false}
+        isSpeaking={false}
+        isPeerSpeaking={false}
+        voiceError={null}
+        onPlayMedia={() => {
+          window.location.search = '?preview=player';
+        }}
+        onDeleteMedia={() => {}}
+        onJoinVoice={() => {}}
+        onLeaveVoice={() => {}}
+        onToggleMute={() => {}}
+        onSetMutedState={() => {}}
+        onToggleSpeakerMute={() => {}}
+      />
+    );
+  }
+
   if (!joined) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#141414] via-[#0c0c0c] to-black flex flex-col items-center justify-center px-4 py-8 select-none text-white">
-        <div className="w-full max-w-sm flex flex-col items-center">
-          {/* Couple Romantic Header */}
-          <div className="flex flex-col items-center mb-6">
-            <div className="w-12 h-12 rounded-full bg-[#E50914]/15 border border-[#E50914]/30 flex items-center justify-center mb-3 shadow-[0_0_24px_rgba(229,9,20,0.35)]">
-              <Heart className="w-5 h-5 text-[#E50914] fill-[#E50914]/30 animate-pulse" />
+      <div className="min-h-screen bg-[#090a0d] flex flex-col items-center justify-center px-4 py-8 select-none text-[#f0f1f4]">
+        <div className="w-full max-w-xs flex flex-col items-center">
+          {/* Studio Header */}
+          <div className="flex flex-col items-center mb-7">
+            <div className="w-11 h-11 rounded-xl bg-[#131418] border border-white/[0.08] flex items-center justify-center mb-3.5 text-[#e50914]">
+              <Film className="w-5 h-5 stroke-[1.5]" />
             </div>
-            <h1 className="text-2xl font-light tracking-wide text-neutral-100">
-              Our Place
+            <h1 className="text-xl font-medium tracking-tight text-[#f0f1f4]">
+              Cinema Sync
             </h1>
-            <p className="text-xs text-neutral-400 mt-1 font-medium tracking-widest uppercase">
-              Enter Passcode
+            <p className="text-[11px] font-mono text-[#6b7080] mt-1 tracking-wider uppercase">
+              Room 01 · Authentication
             </p>
           </div>
 
-          {/* 6 Passcode Dots */}
-          <div className={`flex items-center justify-center gap-5 my-5 ${isShaking ? 'animate-shake' : ''}`}>
+          {/* 6 Passcode Pips */}
+          <div className={`flex items-center justify-center gap-4 my-4 ${isShaking ? 'animate-shake' : ''}`}>
             {[0, 1, 2, 3, 4, 5].map((idx) => {
               const filled = idx < pin.length;
               return (
                 <div
                   key={idx}
-                  className={`w-3.5 h-3.5 rounded-full transition-all duration-150 ${
+                  className={`w-3 h-3 rounded-full transition-colors duration-150 ${
                     isShaking
-                      ? 'bg-[#E50914] border-2 border-[#f40612] shadow-[0_0_12px_rgba(229,9,20,0.8)]'
+                      ? 'bg-[#e50914] border border-[#e50914]'
                       : filled
-                      ? 'bg-white border-2 border-white scale-110 shadow-[0_0_8px_rgba(255,255,255,0.7)]'
-                      : 'border-2 border-white/30 bg-transparent'
+                      ? 'bg-[#f0f1f4] border border-white'
+                      : 'border border-white/20 bg-transparent'
                   }`}
                 />
               );
@@ -373,41 +484,41 @@ export function App() {
           </div>
 
           {/* Error / Status Text */}
-          <div className="h-6 flex items-center justify-center mb-5">
+          <div className="h-6 flex items-center justify-center mb-4">
             {authError ? (
-              <span className="text-[#E50914] text-xs font-semibold tracking-wide bg-[#E50914]/15 border border-[#E50914]/30 px-3.5 py-1 rounded-full animate-shake">
+              <span className="text-[#e50914] text-xs font-medium px-3 py-0.5 rounded bg-[#e50914]/10 border border-[#e50914]/20 animate-shake">
                 {authError}
               </span>
             ) : null}
           </div>
 
-          {/* iPhone Keypad */}
-          <div className="grid grid-cols-3 gap-x-6 sm:gap-x-7 gap-y-4 max-w-[270px] sm:max-w-[300px] mx-auto">
+          {/* Tactile Keypad */}
+          <div className="grid grid-cols-3 gap-3 w-full max-w-[264px] mx-auto">
             {KEYPAD_BUTTONS.map((btn) => (
               <button
                 key={btn.digit}
                 type="button"
                 onClick={() => handleAddDigit(btn.digit)}
-                className="w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] rounded-full bg-white/[0.08] hover:bg-white/[0.18] active:bg-white/30 active:scale-95 transition-all flex flex-col items-center justify-center border border-white/5 backdrop-blur-md shadow-sm"
+                className="h-16 rounded-xl bg-[#131418] hover:bg-[#1a1b21] active:bg-[#20222a] active:scale-[0.98] transition-all flex flex-col items-center justify-center border border-white/[0.08]"
               >
-                <span className="text-2xl sm:text-3xl font-light text-white leading-none">
+                <span className="text-xl font-mono text-[#f0f1f4] leading-none">
                   {btn.digit}
                 </span>
                 {btn.letters && (
-                  <span className="text-[8px] font-semibold tracking-[0.2em] text-neutral-400 mt-1 uppercase">
+                  <span className="text-[8px] font-mono tracking-widest text-[#6b7080] mt-1 uppercase">
                     {btn.letters}
                   </span>
                 )}
               </button>
             ))}
 
-            {/* Row 4: Clear */}
-            <div className="flex items-center justify-center">
+            {/* Clear */}
+            <div className="h-16 w-full flex items-center justify-center">
               {pin.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => setPin('')}
-                  className="text-xs text-neutral-400 hover:text-white transition font-medium tracking-wider uppercase active:scale-95 py-2 px-3"
+                  className="text-xs text-[#6b7080] hover:text-[#f0f1f4] transition font-mono tracking-wider uppercase active:scale-95 py-2 px-3"
                 >
                   Clear
                 </button>
@@ -418,35 +529,35 @@ export function App() {
             <button
               type="button"
               onClick={() => handleAddDigit('0')}
-              className="w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] rounded-full bg-white/[0.08] hover:bg-white/[0.18] active:bg-white/30 active:scale-95 transition-all flex flex-col items-center justify-center border border-white/5 backdrop-blur-md shadow-sm"
+              className="h-16 rounded-xl bg-[#131418] hover:bg-[#1a1b21] active:bg-[#20222a] active:scale-[0.98] transition-all flex flex-col items-center justify-center border border-white/[0.08]"
             >
-              <span className="text-2xl sm:text-3xl font-light text-white leading-none">0</span>
+              <span className="text-xl font-mono text-[#f0f1f4] leading-none">0</span>
             </button>
 
             {/* Delete */}
-            <div className="flex items-center justify-center">
+            <div className="h-16 w-full flex items-center justify-center">
               {pin.length > 0 ? (
                 <button
                   type="button"
                   onClick={handleDeleteDigit}
                   aria-label="Delete digit"
-                  className="w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] flex items-center justify-center text-neutral-300 hover:text-white active:scale-90 transition"
+                  className="h-16 w-full rounded-xl flex items-center justify-center text-[#9ba0ad] hover:text-white active:scale-95 transition"
                 >
-                  <Delete className="w-6 h-6 stroke-[1.75]" />
+                  <Delete className="w-5 h-5 stroke-[1.5]" />
                 </button>
               ) : null}
             </div>
           </div>
 
-          <p className="text-[11px] text-neutral-500 mt-6 tracking-wide text-center">
-            Tap circles or use number keys (0-9)
+          <p className="text-[11px] text-[#6b7080] font-mono mt-6 tracking-wide text-center">
+            Tap key or press numbers 0–9
           </p>
         </div>
       </div>
     );
   }
 
-  // If girlfriend entered her passcode, show party popper celebration!
+  // If girlfriend entered her passcode, show welcome celebration
   if (showCelebration) {
     return (
       <PartyCelebration
@@ -462,10 +573,10 @@ export function App() {
 
   if (!room || !socketInstance || (!celebrated && authInfo?.isGirlfriend)) {
     return (
-      <div className="min-h-screen bg-[#141414] flex flex-col items-center justify-center gap-3 text-neutral-300">
-        <div className="w-8 h-8 rounded-full border-2 border-[#E50914] border-t-transparent animate-spin" />
-        <p className="text-sm">
-          {connected ? 'Entering our place...' : 'Connecting...'}
+      <div className="min-h-screen bg-[#090a0d] flex flex-col items-center justify-center gap-3 text-[#9ba0ad]">
+        <div className="w-6 h-6 rounded-full border-2 border-[#e50914] border-t-transparent animate-spin" />
+        <p className="text-xs font-mono tracking-wide">
+          {connected ? 'Entering screening room...' : 'Connecting to studio...'}
         </p>
       </div>
     );

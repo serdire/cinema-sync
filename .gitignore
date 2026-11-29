@@ -7,5 +7,6 @@ build/
 *.log
 .DS_Store
 apps/server/data/
+screenshots/
 
 .vercel
