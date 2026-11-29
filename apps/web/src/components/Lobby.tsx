@@ -98,18 +98,18 @@ export function Lobby({
     <div className="min-h-screen bg-[#090a0d] text-[#f0f1f4] flex flex-col font-sans selection:bg-[#e50914] selection:text-white">
       {/* Top Architectural Navigation Bar */}
       <header className="fixed top-0 inset-x-0 z-30 h-14 bg-[#090a0d]/90 backdrop-blur-md border-b border-white/[0.08]">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2">
           {/* Brand & Personalized Greeting */}
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-[#131418] border border-white/[0.08] flex items-center justify-center text-[#e50914] shrink-0">
               <Film className="w-4 h-4 stroke-[1.5]" />
             </div>
             <div className="flex items-center gap-2 truncate">
-              <div className="flex items-baseline gap-1.5 truncate">
-                <span className="text-[#e50914] font-bold text-sm sm:text-base tracking-tight shrink-0">
+              <div className="flex items-baseline gap-1 sm:gap-1.5 truncate text-xs sm:text-base">
+                <span className="text-[#e50914] font-bold tracking-tight shrink-0">
                   {greeting.salutation},
                 </span>
-                <span className="text-[#f0f1f4] font-medium text-sm sm:text-base tracking-tight truncate max-w-[120px] sm:max-w-none">
+                <span className="text-[#f0f1f4] font-medium tracking-tight truncate max-w-[85px] xs:max-w-[130px] sm:max-w-none">
                   {greeting.name}
                 </span>
               </div>
@@ -121,9 +121,9 @@ export function Lobby({
           </div>
 
           {/* Right Presences & Actions */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 relative">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 relative">
             {/* Partner Presence Badge */}
-            <div className="flex items-center gap-1.5 sm:gap-2 bg-[#131418] border border-white/[0.08] px-2 sm:px-2.5 h-8 sm:h-9 rounded-full text-xs">
+            <div className="flex items-center gap-1.5 sm:gap-2 bg-[#131418] border border-white/[0.08] px-1.5 sm:px-2.5 h-8 sm:h-9 rounded-full text-xs shrink-0">
               <NetflixAvatar
                 name={partnerName}
                 isOnline={isPartnerOnline}
@@ -164,7 +164,7 @@ export function Lobby({
             <button
               type="button"
               onClick={() => setShowProfileMenu((v) => !v)}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-full overflow-hidden border border-white/[0.08] hover:border-white/20 transition-colors flex items-center justify-center p-0.5"
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-full overflow-hidden border border-white/[0.08] hover:border-white/20 transition-colors flex items-center justify-center p-0.5 shrink-0"
               title={`${currentUser} (Profile & Session)`}
               aria-label="Profile and session"
             >
@@ -220,7 +220,7 @@ export function Lobby({
       </header>
 
       {/* Main Architectural Grid */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-20 pb-16 space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-18 sm:pt-20 pb-16 space-y-6 sm:space-y-8">
         {/* Section 1: Dual-Module Grid (Primary Stage + Telemetry Console) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Stage Cinema Viewport (Col 1 to 8) */}
@@ -238,20 +238,21 @@ export function Lobby({
               <div className="absolute inset-0 bg-gradient-to-r from-[#090a0d]/80 via-transparent to-transparent" />
 
               {/* Top Meta Badges */}
-              <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
-                <span className="font-mono text-[10px] tracking-wider uppercase px-2.5 py-1 rounded-md bg-[#090a0d]/80 border border-white/[0.08] text-[#f0f1f4] flex items-center gap-1.5 backdrop-blur-sm">
+              <div className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 flex items-center justify-between">
+                <span className="font-mono text-[9px] sm:text-[10px] tracking-wider uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-md bg-[#090a0d]/80 border border-white/[0.08] text-[#f0f1f4] flex items-center gap-1.5 backdrop-blur-sm">
                   <Tv className="w-3 h-3 text-[#e50914] stroke-[1.5]" />
                   {heroItem?.sourceType || 'Master Stream'}
                 </span>
 
-                <span className="font-mono text-[10px] tracking-wider uppercase px-2.5 py-1 rounded-md bg-[#090a0d]/80 border border-white/[0.08] text-[#9ba0ad] flex items-center gap-1.5 backdrop-blur-sm">
+                <span className="font-mono text-[9px] sm:text-[10px] tracking-wider uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-md bg-[#090a0d]/80 border border-white/[0.08] text-[#9ba0ad] flex items-center gap-1.5 backdrop-blur-sm">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  Synced Playback
+                  <span className="hidden sm:inline">Synced Playback</span>
+                  <span className="sm:hidden">Synced</span>
                 </span>
               </div>
 
               {/* Bottom Canvas Content */}
-              <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 flex flex-col gap-2">
+              <div className="absolute bottom-3 left-3 right-3 sm:bottom-6 sm:left-6 sm:right-6 flex flex-col gap-1.5 sm:gap-2">
                 <div className="space-y-1">
                   <p className="font-mono text-[10px] uppercase tracking-widest text-[#e50914]">
                     Featured Screening
@@ -298,7 +299,7 @@ export function Lobby({
           {/* Side Console Grid (Col 9 to 12) */}
           <div className="lg:col-span-4 flex flex-col gap-4">
             {/* Audio Studio Card */}
-            <div className="bg-[#131418] border border-white/[0.08] rounded-2xl p-5 flex flex-col gap-4">
+            <div className="bg-[#131418] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
               <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-[#1a1b21] border border-white/[0.08] flex items-center justify-center text-[#e50914]">
@@ -413,7 +414,7 @@ export function Lobby({
             </div>
 
             {/* Quick Media Loader Card */}
-            <div className="bg-[#131418] border border-white/[0.08] rounded-2xl p-5 flex flex-col gap-3">
+            <div className="bg-[#131418] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
               <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-[#1a1b21] border border-white/[0.08] flex items-center justify-center text-[#e50914]">
@@ -478,16 +479,16 @@ export function Lobby({
 
         {/* Section 2: Continue Watching Grid */}
         <section className="space-y-4 pt-2">
-          <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
-            <div className="flex items-center gap-3">
-              <h2 className="text-sm font-medium text-[#f0f1f4] tracking-tight">
+          <div className="flex items-center justify-between pb-2 border-b border-white/[0.08] gap-2">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <h2 className="text-sm font-medium text-[#f0f1f4] tracking-tight whitespace-nowrap">
                 Continue Watching
               </h2>
-              <span className="font-mono text-[10px] text-[#6b7080]">
-                {room.continueWatching.length} Titles in Queue
+              <span className="font-mono text-[10px] text-[#6b7080] whitespace-nowrap">
+                {room.continueWatching.length} Titles
               </span>
             </div>
-            <span className="font-mono text-[10px] text-[#6b7080]">
+            <span className="font-mono text-[10px] text-[#6b7080] shrink-0 hidden sm:inline">
               Synced Across Clients
             </span>
           </div>

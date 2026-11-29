@@ -715,25 +715,25 @@ export function CinemaPlayer({
         {/* Floating Top Bar: Back, Title, Play/Pause, Mute, Fullscreen, Walkie-Talkie, Chat Toggle */}
         <div className="absolute top-3 sm:top-4 inset-x-3 sm:inset-x-6 z-30 flex items-center justify-between gap-2 pointer-events-none">
           {/* Back button & Title */}
-          <div className="flex items-center gap-2.5 bg-[#131418] border border-white/[0.08] px-3 py-1.5 rounded-xl pointer-events-auto transition-colors shrink-0">
+          <div className="flex items-center gap-2 bg-[#131418] border border-white/[0.08] px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl pointer-events-auto transition-colors shrink-0 max-w-[42%] xs:max-w-none">
             <button
               onClick={onExit}
-              className="p-1 rounded-lg hover:bg-white/[0.06] transition-colors text-[#9ba0ad] hover:text-[#f0f1f4] touch-manipulation"
+              className="p-1 rounded-lg hover:bg-white/[0.06] transition-colors text-[#9ba0ad] hover:text-[#f0f1f4] touch-manipulation shrink-0"
               title="Return to Our Place"
             >
               <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
             </button>
-            <span className="text-xs font-medium max-w-[90px] xs:max-w-[130px] sm:max-w-xs truncate text-[#f0f1f4]">
+            <span className="text-xs font-medium truncate text-[#f0f1f4]">
               {media.title}
             </span>
           </div>
 
           {/* Action Controls: Play/Pause, Mute, Fullscreen, Walkie-Talkie, Chat Button */}
-          <div className="flex items-center gap-1.5 bg-[#131418] border border-white/[0.08] px-2.5 py-1.5 rounded-xl pointer-events-auto shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 bg-[#131418] border border-white/[0.08] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl pointer-events-auto shrink-0">
             {/* Play / Pause button */}
             <button
               onClick={togglePlay}
-              className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg bg-[#f0f1f4] text-[#090a0d] hover:bg-white active:scale-[0.98] transition-colors touch-manipulation cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 hidden xs:flex items-center justify-center rounded-lg bg-[#f0f1f4] text-[#090a0d] hover:bg-white active:scale-[0.98] transition-colors touch-manipulation cursor-pointer"
               title={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (
@@ -770,7 +770,7 @@ export function CinemaPlayer({
               )}
             </button>
 
-            <div className="w-px h-3.5 bg-white/[0.08] mx-0.5 hidden xs:block" />
+            <div className="w-px h-3.5 bg-white/[0.08] mx-0.5" />
 
             {/* Walkie-Talkie Call Pill */}
             <VoicePill
@@ -794,7 +794,7 @@ export function CinemaPlayer({
             {/* Chat Toggle Button */}
             <button
               onClick={handleToggleChat}
-              className={`flex items-center gap-1.5 px-2.5 h-7 sm:h-8 rounded-lg text-xs font-medium transition-colors active:scale-[0.98] touch-manipulation cursor-pointer relative ${
+              className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 h-7 sm:h-8 rounded-lg text-xs font-medium transition-colors active:scale-[0.98] touch-manipulation cursor-pointer relative ${
                 isChatOpen
                   ? 'bg-[#e50914] text-white'
                   : 'bg-[#1a1b21] hover:bg-[#20222a] border border-white/[0.08] text-[#9ba0ad] hover:text-[#f0f1f4]'
@@ -842,14 +842,14 @@ export function CinemaPlayer({
 
       {/* Dedicated Right-Hand Chat Sidebar & Mobile Drawer */}
       {isChatOpen && (
-        <div className="fixed inset-y-0 right-0 z-50 flex justify-end md:static md:w-80 md:flex-shrink-0 animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex justify-end md:static md:inset-auto md:w-80 md:flex-shrink-0 animate-fadeIn">
           {/* Mobile backdrop overlay - tap outside to dismiss chat */}
           <div
             className="fixed inset-0 bg-black/75 backdrop-blur-sm md:hidden"
             onClick={() => setIsChatOpen(false)}
           />
           {/* Chat Drawer content */}
-          <div className="relative w-full max-w-[360px] sm:max-w-xs md:max-w-none md:w-80 h-full z-10 shadow-2xl">
+          <div className="relative w-full sm:max-w-sm md:w-80 h-full z-10 shadow-2xl">
             <FloatingChat
               currentUser={currentUser}
               messages={messages}

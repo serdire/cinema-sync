@@ -153,7 +153,7 @@ export function VoicePill({
               ) : (
                 <Mic className="w-3.5 h-3.5 stroke-[1.5]" />
               )}
-              <span className="font-mono text-[9px] tracking-wider uppercase hidden xs:inline">
+              <span className="font-mono text-[9px] tracking-wider uppercase hidden sm:inline">
                 {isPressingTalk ? 'TALK' : muted ? 'MUTED' : 'LIVE'}
               </span>
             </button>
