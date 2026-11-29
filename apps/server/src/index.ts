@@ -2,7 +2,7 @@ import http from 'http';
 import os from 'os';
 import express from 'express';
 import cors from 'cors';
-import { Server } from 'socket.io';
+import { Server, Socket } from 'socket.io';
 import {
   ChatMessage,
   ChatSendPayload,
@@ -94,6 +94,7 @@ function verifyPin(providedPin: string, fallbackName?: string): AuthResult {
   return { valid: false, userName: '', isGirlfriend: false };
 }
 const app = express();
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json());
 
@@ -106,6 +107,46 @@ const io = new Server(server, {
 });
 
 const store = new RoomStore();
+
+// IP-based Rate Limiter for Room Passcode Verification (VULN-01)
+const MAX_FAILED_ATTEMPTS = 6;
+const LOCKOUT_DURATION_MS = 10 * 60 * 1000; // 10 minutes
+
+interface IpRateLimitRecord {
+  failedAttempts: number;
+  lockedUntil: number;
+  lastAttemptAt: number;
+}
+
+const ipRateLimits = new Map<string, IpRateLimitRecord>();
+
+// Prune expired records every 15 minutes to prevent memory leaks
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, record] of ipRateLimits.entries()) {
+    if (now > record.lockedUntil && now - record.lastAttemptAt > LOCKOUT_DURATION_MS) {
+      ipRateLimits.delete(ip);
+    }
+  }
+}, 15 * 60 * 1000).unref();
+
+function getClientIp(socket: Socket): string {
+  const headers = socket.handshake.headers;
+  const cf = headers['cf-connecting-ip'];
+  if (typeof cf === 'string' && cf.trim()) return cf.trim();
+
+  const real = headers['x-real-ip'];
+  if (typeof real === 'string' && real.trim()) return real.trim();
+
+  const forwarded = headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded) {
+    return forwarded.split(',')[0].trim();
+  }
+  if (Array.isArray(forwarded) && forwarded.length > 0) {
+    return forwarded[0].split(',')[0].trim();
+  }
+  return socket.handshake.address || 'unknown';
+}
 
 function makeInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -139,12 +180,56 @@ io.on('connection', (socket) => {
   socket.on('room:join', (payload: JoinRoomPayload) => {
     const roomId = (payload.roomId || 'CINEMA-01').trim().toUpperCase();
     const providedPin = (payload.pin || payload.password || '').trim();
+    const clientIp = getClientIp(socket);
+    const now = Date.now();
 
-    const auth = verifyPin(providedPin, payload.userName);
-    if (!auth.valid) {
-      socket.emit('room:auth_error', { message: 'Incorrect passcode. Try again.' });
+    // 1. Check IP Lockout status
+    const limitRecord = ipRateLimits.get(clientIp);
+    if (limitRecord && limitRecord.lockedUntil > now) {
+      const remainingMinutes = Math.ceil((limitRecord.lockedUntil - now) / 60000);
+      socket.emit('room:auth_error', {
+        message: `Too many failed attempts. Locked out for ${remainingMinutes} minute${remainingMinutes > 1 ? 's' : ''}.`,
+        isLocked: true,
+        lockedUntil: limitRecord.lockedUntil,
+      });
       return;
     }
+
+    // 2. Validate PIN
+    const auth = verifyPin(providedPin, payload.userName);
+    if (!auth.valid) {
+      const currentRecord = ipRateLimits.get(clientIp) || {
+        failedAttempts: 0,
+        lockedUntil: 0,
+        lastAttemptAt: now,
+      };
+
+      currentRecord.failedAttempts += 1;
+      currentRecord.lastAttemptAt = now;
+
+      if (currentRecord.failedAttempts >= MAX_FAILED_ATTEMPTS) {
+        currentRecord.lockedUntil = now + LOCKOUT_DURATION_MS;
+        currentRecord.failedAttempts = 0;
+        ipRateLimits.set(clientIp, currentRecord);
+
+        socket.emit('room:auth_error', {
+          message: 'Too many failed attempts. Locked out for 10 minutes.',
+          isLocked: true,
+          lockedUntil: currentRecord.lockedUntil,
+        });
+        return;
+      }
+
+      ipRateLimits.set(clientIp, currentRecord);
+      const remaining = MAX_FAILED_ATTEMPTS - currentRecord.failedAttempts;
+      socket.emit('room:auth_error', {
+        message: `Incorrect passcode. ${remaining} attempt${remaining > 1 ? 's' : ''} remaining.`,
+      });
+      return;
+    }
+
+    // 3. Clear failed attempts on successful authentication
+    ipRateLimits.delete(clientIp);
 
     const userName = auth.userName;
 

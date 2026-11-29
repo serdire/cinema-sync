@@ -149,6 +149,7 @@ function PartyCelebration({
 }
 
 const PIN_STORAGE_KEY = 'cinema_sync_pin';
+const LOCKOUT_STORAGE_KEY = 'cinema_sync_lockout_until';
 
 const MOCK_PREVIEW_ROOM: RoomState = {
   roomId: 'CINEMA-01',
@@ -229,6 +230,37 @@ export function App() {
   const [isShaking, setIsShaking] = useState(false);
   const [joined, setJoined] = useState(previewMode ? previewMode !== 'auth' : !!storedPin);
 
+  const [lockoutUntil, setLockoutUntil] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const saved = sessionStorage.getItem(LOCKOUT_STORAGE_KEY);
+      if (saved) {
+        const ts = Number(saved);
+        if (ts > Date.now()) return ts;
+      }
+    } catch {}
+    return null;
+  });
+
+  const [now, setNow] = useState(Date.now());
+  const isLocked = !!(lockoutUntil && lockoutUntil > now);
+
+  useEffect(() => {
+    if (!lockoutUntil) return;
+    const interval = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= lockoutUntil) {
+        setLockoutUntil(null);
+        setAuthError(null);
+        try {
+          sessionStorage.removeItem(LOCKOUT_STORAGE_KEY);
+        } catch {}
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [lockoutUntil]);
+
   const [authInfo, setAuthInfo] = useState<{
     userName: string;
     isGirlfriend: boolean;
@@ -266,7 +298,7 @@ export function App() {
   });
 
   const handleAddDigit = (digit: string) => {
-    if (pin.length >= 6) return;
+    if (isLocked || pin.length >= 6) return;
     const nextPin = pin + digit;
     setPin(nextPin);
     setAuthError(null);
@@ -278,14 +310,13 @@ export function App() {
   };
 
   const handleDeleteDigit = () => {
-    if (pin.length > 0) {
-      setPin((prev) => prev.slice(0, -1));
-      setAuthError(null);
-    }
+    if (isLocked || pin.length === 0) return;
+    setPin((prev) => prev.slice(0, -1));
+    setAuthError(null);
   };
 
   useEffect(() => {
-    if (joined) return;
+    if (joined || isLocked) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (/^[0-9]$/.test(e.key)) {
@@ -299,7 +330,7 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [joined, pin]);
+  }, [joined, isLocked, pin]);
 
   useEffect(() => {
     if (!joined) return;
@@ -334,11 +365,17 @@ export function App() {
       }
     );
 
-    socket.on('room:auth_error', (err: { message?: string }) => {
+    socket.on('room:auth_error', (err: { message?: string; isLocked?: boolean; lockedUntil?: number }) => {
       try {
         localStorage.removeItem(PIN_STORAGE_KEY);
       } catch {}
       setAuthError(err?.message || 'Incorrect passcode');
+      if (err?.isLocked && err.lockedUntil) {
+        setLockoutUntil(err.lockedUntil);
+        try {
+          sessionStorage.setItem(LOCKOUT_STORAGE_KEY, String(err.lockedUntil));
+        } catch {}
+      }
       setJoined(false);
       setIsShaking(true);
       setTimeout(() => {
@@ -454,13 +491,17 @@ export function App() {
           {/* Header */}
           <div className="flex flex-col items-center mb-7">
             <div className="w-11 h-11 rounded-xl bg-[#131418] border border-white/[0.08] flex items-center justify-center mb-3.5 text-[#e50914]">
-              <Heart className="w-5 h-5 stroke-[1.5] fill-[#e50914]/20 animate-pulse" />
+              {isLocked ? (
+                <Lock className="w-5 h-5 stroke-[1.5] text-[#e50914] animate-pulse" />
+              ) : (
+                <Heart className="w-5 h-5 stroke-[1.5] fill-[#e50914]/20 animate-pulse" />
+              )}
             </div>
             <h1 className="text-xl font-medium tracking-tight text-[#f0f1f4]">
               Our Place
             </h1>
-            <p className="text-[11px] font-mono text-[#6b7080] mt-1 tracking-wider uppercase">
-              Enter Passcode
+            <p className={`text-[11px] font-mono mt-1 tracking-wider uppercase ${isLocked ? 'text-[#e50914] font-semibold' : 'text-[#6b7080]'}`}>
+              {isLocked ? 'Access Temporarily Locked' : 'Enter Passcode'}
             </p>
           </div>
 
@@ -472,7 +513,9 @@ export function App() {
                 <div
                   key={idx}
                   className={`w-3 h-3 rounded-full transition-colors duration-150 ${
-                    isShaking
+                    isLocked
+                      ? 'border border-[#e50914]/40 bg-[#e50914]/10'
+                      : isShaking
                       ? 'bg-[#e50914] border border-[#e50914]'
                       : filled
                       ? 'bg-[#f0f1f4] border border-white'
@@ -484,22 +527,27 @@ export function App() {
           </div>
 
           {/* Error / Status Text */}
-          <div className="h-6 flex items-center justify-center mb-4">
+          <div className="min-h-6 flex items-center justify-center mb-4 text-center px-4">
             {authError ? (
-              <span className="text-[#e50914] text-xs font-medium px-3 py-0.5 rounded bg-[#e50914]/10 border border-[#e50914]/20 animate-shake">
+              <span className="text-[#e50914] text-xs font-medium px-3 py-1 rounded-lg bg-[#e50914]/10 border border-[#e50914]/20 animate-shake inline-block max-w-[280px]">
                 {authError}
               </span>
             ) : null}
           </div>
 
           {/* Tactile Keypad */}
-          <div className="grid grid-cols-3 gap-3 w-full max-w-[264px] mx-auto">
+          <div className={`grid grid-cols-3 gap-3 w-full max-w-[264px] mx-auto transition-opacity duration-200 ${isLocked ? 'opacity-40 pointer-events-none' : ''}`}>
             {KEYPAD_BUTTONS.map((btn) => (
               <button
                 key={btn.digit}
                 type="button"
+                disabled={isLocked}
                 onClick={() => handleAddDigit(btn.digit)}
-                className="h-16 rounded-xl bg-[#131418] hover:bg-[#1a1b21] active:bg-[#20222a] active:scale-[0.98] transition-all flex flex-col items-center justify-center border border-white/[0.08]"
+                className={`h-16 rounded-xl bg-[#131418] border border-white/[0.08] flex flex-col items-center justify-center transition-all ${
+                  isLocked
+                    ? 'cursor-not-allowed'
+                    : 'hover:bg-[#1a1b21] active:bg-[#20222a] active:scale-[0.98]'
+                }`}
               >
                 <span className="text-xl font-mono text-[#f0f1f4] leading-none">
                   {btn.digit}
@@ -514,9 +562,10 @@ export function App() {
 
             {/* Clear */}
             <div className="h-16 w-full flex items-center justify-center">
-              {pin.length > 0 ? (
+              {!isLocked && pin.length > 0 ? (
                 <button
                   type="button"
+                  disabled={isLocked}
                   onClick={() => setPin('')}
                   className="text-xs text-[#6b7080] hover:text-[#f0f1f4] transition font-mono tracking-wider uppercase active:scale-95 py-2 px-3"
                 >
@@ -528,17 +577,23 @@ export function App() {
             {/* 0 */}
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => handleAddDigit('0')}
-              className="h-16 rounded-xl bg-[#131418] hover:bg-[#1a1b21] active:bg-[#20222a] active:scale-[0.98] transition-all flex flex-col items-center justify-center border border-white/[0.08]"
+              className={`h-16 rounded-xl bg-[#131418] border border-white/[0.08] flex flex-col items-center justify-center transition-all ${
+                isLocked
+                  ? 'cursor-not-allowed'
+                  : 'hover:bg-[#1a1b21] active:bg-[#20222a] active:scale-[0.98]'
+              }`}
             >
               <span className="text-xl font-mono text-[#f0f1f4] leading-none">0</span>
             </button>
 
             {/* Delete */}
             <div className="h-16 w-full flex items-center justify-center">
-              {pin.length > 0 ? (
+              {!isLocked && pin.length > 0 ? (
                 <button
                   type="button"
+                  disabled={isLocked}
                   onClick={handleDeleteDigit}
                   aria-label="Delete digit"
                   className="h-16 w-full rounded-xl flex items-center justify-center text-[#9ba0ad] hover:text-white active:scale-95 transition"
@@ -550,7 +605,7 @@ export function App() {
           </div>
 
           <p className="text-[11px] text-[#6b7080] font-mono mt-6 tracking-wide text-center">
-            Tap key or press numbers 0–9
+            {isLocked ? 'Keypad disabled until lockout expires' : 'Tap key or press numbers 0–9'}
           </p>
         </div>
       </div>
