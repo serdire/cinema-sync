@@ -719,7 +719,7 @@ export function CinemaPlayer({
             <button
               onClick={onExit}
               className="p-1 rounded-lg hover:bg-white/[0.06] transition-colors text-[#9ba0ad] hover:text-[#f0f1f4] touch-manipulation"
-              title="Return to Studio Lobby"
+              title="Return to Our Place"
             >
               <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
             </button>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Delete, Film, Lock, ShieldCheck } from 'lucide-react';
+import { Delete, Film, Heart, Lock, ShieldCheck } from 'lucide-react';
 import type { ChatMessage, EmojiBurst, RoomState } from '@cinema-sync/shared';
 import { Lobby } from './components/Lobby';
 import { CinemaPlayer } from './components/CinemaPlayer';
@@ -451,16 +451,16 @@ export function App() {
     return (
       <div className="min-h-screen bg-[#090a0d] flex flex-col items-center justify-center px-4 py-8 select-none text-[#f0f1f4]">
         <div className="w-full max-w-xs flex flex-col items-center">
-          {/* Studio Header */}
+          {/* Header */}
           <div className="flex flex-col items-center mb-7">
             <div className="w-11 h-11 rounded-xl bg-[#131418] border border-white/[0.08] flex items-center justify-center mb-3.5 text-[#e50914]">
-              <Film className="w-5 h-5 stroke-[1.5]" />
+              <Heart className="w-5 h-5 stroke-[1.5] fill-[#e50914]/20 animate-pulse" />
             </div>
             <h1 className="text-xl font-medium tracking-tight text-[#f0f1f4]">
-              Cinema Sync
+              Our Place
             </h1>
             <p className="text-[11px] font-mono text-[#6b7080] mt-1 tracking-wider uppercase">
-              Room 01 · Authentication
+              Enter Passcode
             </p>
           </div>
 
@@ -576,7 +576,7 @@ export function App() {
       <div className="min-h-screen bg-[#090a0d] flex flex-col items-center justify-center gap-3 text-[#9ba0ad]">
         <div className="w-6 h-6 rounded-full border-2 border-[#e50914] border-t-transparent animate-spin" />
         <p className="text-xs font-mono tracking-wide">
-          {connected ? 'Entering screening room...' : 'Connecting to studio...'}
+          {connected ? 'Entering our place...' : 'Connecting...'}
         </p>
       </div>
     );

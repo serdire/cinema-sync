@@ -48,6 +48,14 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+function getGreeting(name: string): { salutation: string; name: string } {
+  const hour = new Date().getHours();
+  let salutation = 'Good evening';
+  if (hour >= 5 && hour < 12) salutation = 'Good morning';
+  else if (hour >= 12 && hour < 17) salutation = 'Good afternoon';
+  return { salutation, name };
+}
+
 export function Lobby({
   room,
   currentUser,
@@ -76,6 +84,7 @@ export function Lobby({
   const isPartnerOnline = room.users.some(
     (u) => u.name.toLowerCase() === partnerName.toLowerCase()
   );
+  const greeting = getGreeting(currentUser);
 
   const handleLoadUrl = (e: FormEvent) => {
     e.preventDefault();
@@ -90,19 +99,23 @@ export function Lobby({
       {/* Top Architectural Navigation Bar */}
       <header className="fixed top-0 inset-x-0 z-30 h-14 bg-[#090a0d]/90 backdrop-blur-md border-b border-white/[0.08]">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
-          {/* Brand & Studio Telemetry */}
+          {/* Brand & Personalized Greeting */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-[#131418] border border-white/[0.08] flex items-center justify-center text-[#e50914] shrink-0">
               <Film className="w-4 h-4 stroke-[1.5]" />
             </div>
-            <div className="flex items-center gap-1.5 truncate">
-              <span className="text-sm font-medium tracking-tight text-[#f0f1f4] truncate">
-                Cinema<span className="hidden xs:inline"> Sync</span>
-              </span>
+            <div className="flex items-center gap-2 truncate">
+              <div className="flex items-baseline gap-1.5 truncate">
+                <span className="text-[#e50914] font-bold text-sm sm:text-base tracking-tight shrink-0">
+                  {greeting.salutation},
+                </span>
+                <span className="text-[#f0f1f4] font-medium text-sm sm:text-base tracking-tight truncate max-w-[120px] sm:max-w-none">
+                  {greeting.name}
+                </span>
+              </div>
               <span className="hidden sm:inline-block h-3 w-px bg-white/[0.08]" />
-              <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] text-[#6b7080] tracking-wider uppercase shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Room 01
+              <span className="hidden sm:inline-block font-mono text-[10px] text-[#6b7080] tracking-wider uppercase shrink-0">
+                Our Place
               </span>
             </div>
           </div>
