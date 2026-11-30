@@ -149,7 +149,45 @@ function PartyCelebration({
 }
 
 const PIN_STORAGE_KEY = 'cinema_sync_pin';
+const PIN_EXPIRY_KEY = 'cinema_sync_pin_expiry';
 const LOCKOUT_STORAGE_KEY = 'cinema_sync_lockout_until';
+const ONE_DAY_MS = 24 * 60 * 60 * 1000; // 1 day session expiry
+
+function getValidStoredPin(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const rawPin = localStorage.getItem(PIN_STORAGE_KEY);
+    const rawExpiry = localStorage.getItem(PIN_EXPIRY_KEY);
+    if (!rawPin || !rawExpiry) {
+      localStorage.removeItem(PIN_STORAGE_KEY);
+      localStorage.removeItem(PIN_EXPIRY_KEY);
+      return '';
+    }
+    const expiresAt = Number(rawExpiry);
+    if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+      localStorage.removeItem(PIN_STORAGE_KEY);
+      localStorage.removeItem(PIN_EXPIRY_KEY);
+      return '';
+    }
+    return rawPin;
+  } catch {
+    return '';
+  }
+}
+
+function savePinWithOneDayExpiry(pin: string): void {
+  try {
+    localStorage.setItem(PIN_STORAGE_KEY, pin);
+    localStorage.setItem(PIN_EXPIRY_KEY, String(Date.now() + ONE_DAY_MS));
+  } catch {}
+}
+
+function clearStoredPin(): void {
+  try {
+    localStorage.removeItem(PIN_STORAGE_KEY);
+    localStorage.removeItem(PIN_EXPIRY_KEY);
+  } catch {}
+}
 
 const MOCK_PREVIEW_ROOM: RoomState = {
   roomId: 'CINEMA-01',
@@ -224,7 +262,7 @@ export function App() {
   // Disable previewMode bypass in production environments (VULN-11)
   const previewMode = !import.meta.env.PROD && searchParams ? searchParams.get('preview') : null;
 
-  const storedPin = typeof window !== 'undefined' ? localStorage.getItem(PIN_STORAGE_KEY) || '' : '';
+  const storedPin = getValidStoredPin();
   const [pin, setPin] = useState('');
   const [submittedPin, setSubmittedPin] = useState(storedPin);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -271,9 +309,7 @@ export function App() {
   const [celebrated, setCelebrated] = useState(!!storedPin);
 
   const handleLogout = () => {
-    try {
-      localStorage.removeItem(PIN_STORAGE_KEY);
-    } catch {}
+    clearStoredPin();
     setPin('');
     setSubmittedPin('');
     setJoined(false);
@@ -333,6 +369,25 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [joined, isLocked, pin]);
 
+  // Auto-expire session after 1 day (24 hours)
+  useEffect(() => {
+    if (!joined || previewMode) return;
+
+    const checkSessionExpiry = () => {
+      const validPin = getValidStoredPin();
+      if (!validPin) {
+        handleLogout();
+      }
+    };
+
+    const interval = setInterval(checkSessionExpiry, 60 * 1000);
+    window.addEventListener('focus', checkSessionExpiry);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', checkSessionExpiry);
+    };
+  }, [joined, previewMode]);
+
   useEffect(() => {
     if (!joined) return;
 
@@ -355,9 +410,7 @@ export function App() {
       'room:auth_success',
       (info: { userName: string; isGirlfriend: boolean; welcomeMessage?: string }) => {
         setAuthInfo(info);
-        try {
-          localStorage.setItem(PIN_STORAGE_KEY, submittedPin);
-        } catch {}
+        savePinWithOneDayExpiry(submittedPin);
         if (info.isGirlfriend && !storedPin) {
           setShowCelebration(true);
         } else {
@@ -367,9 +420,7 @@ export function App() {
     );
 
     socket.on('room:auth_error', (err: { message?: string; isLocked?: boolean; lockedUntil?: number }) => {
-      try {
-        localStorage.removeItem(PIN_STORAGE_KEY);
-      } catch {}
+      clearStoredPin();
       setAuthError(err?.message || 'Incorrect passcode');
       if (err?.isLocked && err.lockedUntil) {
         setLockoutUntil(err.lockedUntil);
