@@ -221,7 +221,8 @@ const MOCK_SOCKET = {
 
 export function App() {
   const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-  const previewMode = searchParams?.get('preview'); // 'auth' | 'lobby' | 'player'
+  // Disable previewMode bypass in production environments (VULN-11)
+  const previewMode = !import.meta.env.PROD && searchParams ? searchParams.get('preview') : null;
 
   const storedPin = typeof window !== 'undefined' ? localStorage.getItem(PIN_STORAGE_KEY) || '' : '';
   const [pin, setPin] = useState('');

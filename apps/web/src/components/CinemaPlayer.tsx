@@ -411,8 +411,14 @@ export function CinemaPlayer({
   useEffect(() => {
     if (media.sourceType !== 'vidcore') return;
 
+    const TRUSTED_VIDCORE_ORIGINS = new Set([
+      'https://vidcore.io',
+      'https://vidcore.net',
+      'https://vidcore.org',
+    ]);
+
     const onVidCoreMessage = (event: MessageEvent) => {
-      if (!event.origin.includes('vidcore') || !event.data) return;
+      if (!TRUSTED_VIDCORE_ORIGINS.has(event.origin) || !event.data) return;
 
       if (event.data.type === 'PLAYER_EVENT' && event.data.data) {
         const { event: playerEvent, currentTime: t, duration: d } = event.data.data;
@@ -689,6 +695,7 @@ export function CinemaPlayer({
             <iframe
               ref={vidcoreIframeRef}
               src={media.url}
+              sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               referrerPolicy="origin"
               className="w-full h-full border-0 bg-black"

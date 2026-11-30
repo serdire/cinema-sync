@@ -1,5 +1,6 @@
 import http from 'http';
 import os from 'os';
+import crypto from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import { Server, Socket } from 'socket.io';
@@ -24,6 +25,15 @@ interface AuthResult {
   userName: string;
   isGirlfriend: boolean;
   welcomeMessage?: string;
+}
+
+// Constant-time string comparison to prevent timing attacks (VULN-08)
+function safeCompare(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, 'utf-8');
+  const bufB = Buffer.from(b, 'utf-8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 function verifyPin(providedPin: string, fallbackName?: string): AuthResult {
@@ -52,8 +62,8 @@ function verifyPin(providedPin: string, fallbackName?: string): AuthResult {
   const effectiveGfPin = gfPin || c2;
   const effectiveMyPin = myPin || c1 || (!effectiveGfPin ? combined : '');
 
-  // 1. Check Girlfriend PIN
-  if (effectiveGfPin && clean === effectiveGfPin) {
+  // 1. Check Girlfriend PIN (constant-time)
+  if (effectiveGfPin && safeCompare(clean, effectiveGfPin)) {
     return {
       valid: true,
       userName: gfName,
@@ -62,8 +72,8 @@ function verifyPin(providedPin: string, fallbackName?: string): AuthResult {
     };
   }
 
-  // 2. Check My PIN
-  if (effectiveMyPin && clean === effectiveMyPin) {
+  // 2. Check My PIN (constant-time)
+  if (effectiveMyPin && safeCompare(clean, effectiveMyPin)) {
     return {
       valid: true,
       userName: myName,
@@ -72,8 +82,8 @@ function verifyPin(providedPin: string, fallbackName?: string): AuthResult {
     };
   }
 
-  // 3. Fallback: single combined pin without separate GF_PIN
-  if (combined && clean === combined) {
+  // 3. Fallback: single combined pin without separate GF_PIN (constant-time)
+  if (combined && safeCompare(clean, combined)) {
     return {
       valid: true,
       userName: fallbackName || myName,
@@ -82,8 +92,12 @@ function verifyPin(providedPin: string, fallbackName?: string): AuthResult {
     };
   }
 
-  // 4. Open development fallback
+  // 4. Open development fallback ONLY when NOT in production (VULN-02)
   if (!effectiveGfPin && !effectiveMyPin && !combined) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[CRITICAL] No authentication PINs configured in production environment.');
+      return { valid: false, userName: '', isGirlfriend: false };
+    }
     return {
       valid: true,
       userName: fallbackName || 'Guest',
@@ -93,16 +107,60 @@ function verifyPin(providedPin: string, fallbackName?: string): AuthResult {
 
   return { valid: false, userName: '', isGirlfriend: false };
 }
+
+// Origin Allowlist for CORS & WebSocket (VULN-07)
+const ALLOWED_ORIGIN_PATTERNS: (string | RegExp)[] = [
+  'https://mrbrad.yashmaheshwari.fyi',
+  'https://cinema-sync-tau.vercel.app',
+  /^https:\/\/cinema-sync-[a-z0-9]+-serdire\.vercel\.app$/,
+  /^https:\/\/[a-z0-9-]+\.yashmaheshwari\.fyi$/,
+];
+
+function isOriginAllowed(origin?: string): boolean {
+  if (!origin) return true; // Direct requests, curl, mobile app webview
+  if (process.env.NODE_ENV !== 'production') {
+    if (
+      origin.includes('localhost') ||
+      origin.includes('127.0.0.1') ||
+      origin.includes('192.168.') ||
+      origin.includes('10.')
+    ) {
+      return true;
+    }
+  }
+  return ALLOWED_ORIGIN_PATTERNS.some((pattern) =>
+    typeof pattern === 'string' ? pattern === origin : pattern.test(origin)
+  );
+}
+
 const app = express();
 app.set('trust proxy', 1);
-app.use(cors());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (isOriginAllowed(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Blocked by CORS'));
+      }
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: '*',
+    origin: (origin, callback) => {
+      if (isOriginAllowed(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Blocked by CORS'));
+      }
+    },
     methods: ['GET', 'POST'],
+    credentials: true,
   },
 });
 
@@ -277,9 +335,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('media:load', (payload: LoadMediaPayload) => {
-    if (!currentRoomId || !currentUser) return;
+    if (!currentRoomId || !currentUser || !payload?.url) return;
     const room = store.getOrCreateRoom(currentRoomId);
     const parsed = parseMediaUrl(payload.url, payload.title);
+    if (!parsed.normalizedUrl) return;
 
     const existing = room.continueWatching.find((m) => m.url === parsed.normalizedUrl);
     const item: MediaItem = existing
@@ -315,7 +374,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('media:close', () => {
-    if (!currentRoomId) return;
+    if (!currentRoomId || !currentUser) return;
     const room = store.getOrCreateRoom(currentRoomId);
     room.activeMedia = null;
     room.playback.isPlaying = false;
@@ -323,11 +382,11 @@ io.on('connection', (socket) => {
     io.to(room.roomId).emit('room:state', room);
   });
 
-  socket.on('media:delete', (payload: { roomId?: string; mediaId: string }) => {
-    const targetRoomId = payload.roomId || currentRoomId;
-    if (!targetRoomId || !payload.mediaId) return;
-    const room = store.getOrCreateRoom(targetRoomId);
-    store.deleteContinueWatching(targetRoomId, payload.mediaId);
+  // Enforce session authorization: delete only from verified currentRoomId (VULN-03)
+  socket.on('media:delete', (payload: { mediaId: string }) => {
+    if (!currentRoomId || !currentUser || !payload?.mediaId) return;
+    const room = store.getOrCreateRoom(currentRoomId);
+    store.deleteContinueWatching(currentRoomId, payload.mediaId);
     io.to(room.roomId).emit('room:state', room);
   });
 
@@ -421,7 +480,13 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Enforce same-room peer membership for WebRTC signaling (VULN-06)
   socket.on('webrtc:signal', (payload: WebRTCSignalPayload) => {
+    if (!currentRoomId || !currentUser || !payload?.targetUserId) return;
+    const room = store.getOrCreateRoom(currentRoomId);
+    const isTargetInRoom = room.users.some((u) => u.id === payload.targetUserId);
+    if (!isTargetInRoom) return;
+
     io.to(payload.targetUserId).emit('webrtc:signal', {
       ...payload,
       fromUserId: socket.id,

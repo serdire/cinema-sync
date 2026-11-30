@@ -143,6 +143,26 @@ export function parseMediaUrl(rawUrl: string, customTitle?: string): ParsedMedia
     };
   }
 
+  // Validate protocol for direct streams (only allow http and https)
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+      return {
+        sourceType: 'mp4',
+        normalizedUrl: '',
+        suggestedTitle: 'Unsupported Media URL',
+        defaultPoster: DEFAULT_CINEMA_POSTER,
+      };
+    }
+  } catch {
+    return {
+      sourceType: 'mp4',
+      normalizedUrl: '',
+      suggestedTitle: 'Invalid Media URL',
+      defaultPoster: DEFAULT_CINEMA_POSTER,
+    };
+  }
+
   // Standard direct MP4 / HLS streams
   const lower = trimmed.toLowerCase();
   const isHls = lower.includes('.m3u8');

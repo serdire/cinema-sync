@@ -59,6 +59,17 @@ interface PersistedRoomData {
 
 type PersistedMap = Record<string, PersistedRoomData>;
 
+const MAX_ROOMS = 50;
+const ROOM_ID_REGEX = /^[A-Z0-9_-]{1,32}$/;
+
+export function sanitizeRoomId(raw: string): string {
+  const trimmed = (raw || '').trim().toUpperCase();
+  if (ROOM_ID_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+  return 'CINEMA-01';
+}
+
 function loadPersisted(): PersistedMap {
   try {
     if (!fs.existsSync(DATA_FILE)) return {};
@@ -69,10 +80,18 @@ function loadPersisted(): PersistedMap {
   }
 }
 
-function savePersisted(rooms: Map<string, RoomState>): void {
+let isPersisting = false;
+let pendingPersist = false;
+
+async function savePersistedAsync(rooms: Map<string, RoomState>): Promise<void> {
+  if (isPersisting) {
+    pendingPersist = true;
+    return;
+  }
+  isPersisting = true;
   try {
     if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+      await fs.promises.mkdir(DATA_DIR, { recursive: true });
     }
     const payload: PersistedMap = {};
     rooms.forEach((room, roomId) => {
@@ -81,9 +100,15 @@ function savePersisted(rooms: Map<string, RoomState>): void {
         activeMedia: room.activeMedia,
       };
     });
-    fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2), 'utf-8');
+    await fs.promises.writeFile(DATA_FILE, JSON.stringify(payload, null, 2), 'utf-8');
   } catch (err) {
     console.error('[store] failed to save rooms.json:', err);
+  } finally {
+    isPersisting = false;
+    if (pendingPersist) {
+      pendingPersist = false;
+      savePersistedAsync(rooms).catch(() => {});
+    }
   }
 }
 
@@ -96,9 +121,19 @@ export class RoomStore {
   }
 
   getOrCreateRoom(rawRoomId: string): RoomState {
-    const roomId = rawRoomId.trim().toUpperCase() || 'CINEMA-01';
+    const roomId = sanitizeRoomId(rawRoomId);
     const existing = this.rooms.get(roomId);
     if (existing) return existing;
+
+    // Prevent memory flooding by evicting empty rooms if exceeding limit (VULN-04)
+    if (this.rooms.size >= MAX_ROOMS) {
+      for (const [id, r] of this.rooms.entries()) {
+        if (id !== 'CINEMA-01' && r.users.length === 0) {
+          this.rooms.delete(id);
+          break;
+        }
+      }
+    }
 
     const saved = this.persisted[roomId];
     const continueWatching =
@@ -163,6 +198,6 @@ export class RoomStore {
   }
 
   persist(): void {
-    savePersisted(this.rooms);
+    savePersistedAsync(this.rooms).catch(() => {});
   }
 }
